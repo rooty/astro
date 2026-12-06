@@ -20,7 +20,7 @@ import (
 	"astro-service/internal/store"
 )
 
-//go:embed templates/index.html
+//go:embed templates/*.html
 var templateFS embed.FS
 
 // Server handles HTTP requests for the astrology web service.
@@ -38,7 +38,7 @@ func (s *Server) SetStore(st *store.Store) {
 
 // NewServer creates a new Server with parsed templates and optional Google auth manager.
 func NewServer(reg *algorithms.Registry, authMgr ...*auth.Manager) (*Server, error) {
-	tmpl, err := template.ParseFS(templateFS, "templates/index.html")
+	tmpl, err := template.ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse template: %w", err)
 	}
@@ -59,6 +59,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /profiles", s.handleCreateProfile)
 	mux.HandleFunc("POST /calculations/delete", s.handleDeleteCalculation)
+	mux.HandleFunc("POST /calculations/share", s.handleShareCalculation)
+	mux.HandleFunc("POST /calculations/unshare", s.handleUnshareCalculation)
+	mux.HandleFunc("GET /share/{token}", s.handlePublicShare)
+	mux.HandleFunc("GET /share/{token}/svg", s.handlePublicShareSVG)
+	mux.HandleFunc("GET /share/{token}/csv", s.handlePublicShareCSV)
 	mux.HandleFunc("GET /export/svg", s.handleExportSVG)
 	mux.HandleFunc("GET /export/csv", s.handleExportCSV)
 	mux.HandleFunc("GET /api/cities", s.handleAPICities)
@@ -393,7 +398,99 @@ func (s *Server) handleAPICreateProfile(w http.ResponseWriter, r *http.Request) 
 func (s *Server) renderPage(w http.ResponseWriter, status int, data pageData) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = s.tmpl.Execute(w, data)
+	_ = s.tmpl.ExecuteTemplate(w, "index.html", data)
+}
+
+func (s *Server) handleShareCalculation(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.Error(w, "store is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	profileID := r.FormValue("profile_id")
+	calcID := r.FormValue("calc_id")
+	if _, err := s.store.EnableShare(s.currentOwnerEmail(r), profileID, calcID); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, "/?profile_id="+url.QueryEscape(profileID)+"&calc_id="+url.QueryEscape(calcID), http.StatusSeeOther)
+}
+
+func (s *Server) handleUnshareCalculation(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.Error(w, "store is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	profileID := r.FormValue("profile_id")
+	calcID := r.FormValue("calc_id")
+	if err := s.store.RevokeShare(s.currentOwnerEmail(r), profileID, calcID); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, "/?profile_id="+url.QueryEscape(profileID), http.StatusSeeOther)
+}
+
+type sharePageData struct {
+	Token         string
+	ProfileName   string
+	City          string
+	DateFormatted string
+	Result        renderedResult
+}
+
+func (s *Server) handlePublicShare(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	token := r.PathValue("token")
+	profileName, calc, ok := s.store.GetByShareToken(token)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	rendered := toRenderedResult(calc.Result, time.UTC)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = s.tmpl.ExecuteTemplate(w, "share.html", sharePageData{
+		Token:         token,
+		ProfileName:   profileName,
+		City:          calc.City,
+		DateFormatted: rendered.DateFormatted,
+		Result:        rendered,
+	})
+}
+
+func (s *Server) handlePublicShareSVG(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	_, calc, ok := s.store.GetByShareToken(r.PathValue("token"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	writeSVG(w, r.URL.Query().Get("kind"), calc.Result)
+}
+
+func (s *Server) handlePublicShareCSV(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	_, calc, ok := s.store.GetByShareToken(r.PathValue("token"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	writeCSV(w, r.URL.Query().Get("kind"), calc.Result)
 }
 
 func (s *Server) handleExportSVG(w http.ResponseWriter, r *http.Request) {
@@ -402,7 +499,10 @@ func (s *Server) handleExportSVG(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	kind := r.URL.Query().Get("kind")
+	writeSVG(w, r.URL.Query().Get("kind"), res)
+}
+
+func writeSVG(w http.ResponseWriter, kind string, res domain.ChartResult) {
 	var svg string
 	switch kind {
 	case "balance":
@@ -422,8 +522,12 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	kind := r.URL.Query().Get("kind")
+	writeCSV(w, r.URL.Query().Get("kind"), res)
+}
+
+func writeCSV(w http.ResponseWriter, kind string, res domain.ChartResult) {
 	var csvData string
+	var err error
 	switch kind {
 	case "aspects":
 		csvData, err = render.RenderAspectsCSV(res)

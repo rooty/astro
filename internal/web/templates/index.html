@@ -430,8 +430,23 @@
                   <td>{{if .City}}{{.City}}{{else}}—{{end}}</td>
                   <td>{{.AlgorithmName}}</td>
                   <td style="color: var(--muted);">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-                  <td style="display: flex; gap: 8px; align-items: center;">
+                  <td style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                     <a class="export-link" href="/?profile_id={{$.ActiveProfile.ID}}&calc_id={{.ID}}">Открыть</a>
+                    {{if .ShareToken}}
+                      <a class="export-link" href="/share/{{.ShareToken}}" target="_blank">Ссылка</a>
+                      <button class="btn-secondary" type="button" style="padding: 4px 9px; font-size: 0.8rem;" onclick="navigator.clipboard.writeText(window.location.origin + '/share/{{.ShareToken}}'); this.textContent='Скопировано!';">Копировать</button>
+                      <form method="POST" action="/calculations/unshare" style="margin: 0;">
+                        <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                        <input type="hidden" name="calc_id" value="{{.ID}}" />
+                        <button class="btn-secondary" type="submit" style="padding: 4px 9px; font-size: 0.8rem;">Скрыть</button>
+                      </form>
+                    {{else}}
+                      <form method="POST" action="/calculations/share" style="margin: 0;">
+                        <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                        <input type="hidden" name="calc_id" value="{{.ID}}" />
+                        <button class="btn-secondary" type="submit" style="padding: 4px 9px; font-size: 0.8rem;">Поделиться</button>
+                      </form>
+                    {{end}}
                     <form method="POST" action="/calculations/delete" style="margin: 0;">
                       <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
                       <input type="hidden" name="calc_id" value="{{.ID}}" />

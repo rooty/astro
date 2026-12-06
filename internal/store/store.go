@@ -21,6 +21,7 @@ type SavedCalculation struct {
 	ID            string             `json:"id"`
 	CreatedAt     time.Time          `json:"created_at"`
 	City          string             `json:"city,omitempty"`
+	ShareToken    string             `json:"share_token,omitempty"`
 	AlgorithmID   string             `json:"algorithm_id"`
 	AlgorithmName string             `json:"algorithm_name"`
 	Result        domain.ChartResult `json:"result"`
@@ -230,8 +231,89 @@ func (s *Store) DeleteCalculation(ownerEmail, profileID, calcID string) error {
 	return fmt.Errorf("профиль %s не найден", profileID)
 }
 
+// EnableShare ensures a calculation has a public share token and returns it.
+func (s *Store) EnableShare(ownerEmail, profileID, calcID string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return "", errors.New("доступ к профилю запрещён")
+		}
+		for j := range s.profiles[i].Calculations {
+			if s.profiles[i].Calculations[j].ID == calcID {
+				if s.profiles[i].Calculations[j].ShareToken != "" {
+					return s.profiles[i].Calculations[j].ShareToken, nil
+				}
+				tok, err := newToken(12)
+				if err != nil {
+					return "", err
+				}
+				s.profiles[i].Calculations[j].ShareToken = tok
+				if err := s.saveLocked(); err != nil {
+					return "", err
+				}
+				return tok, nil
+			}
+		}
+		return "", fmt.Errorf("расчёт %s не найден", calcID)
+	}
+	return "", fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// RevokeShare removes the public share token from a calculation.
+func (s *Store) RevokeShare(ownerEmail, profileID, calcID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return errors.New("доступ к профилю запрещён")
+		}
+		for j := range s.profiles[i].Calculations {
+			if s.profiles[i].Calculations[j].ID == calcID {
+				s.profiles[i].Calculations[j].ShareToken = ""
+				return s.saveLocked()
+			}
+		}
+		return fmt.Errorf("расчёт %s не найден", calcID)
+	}
+	return fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// GetByShareToken looks up a publicly shared calculation by its token.
+func (s *Store) GetByShareToken(token string) (string, SavedCalculation, bool) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return "", SavedCalculation{}, false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, p := range s.profiles {
+		for _, c := range p.Calculations {
+			if c.ShareToken != "" && c.ShareToken == token {
+				return p.Name, c, true
+			}
+		}
+	}
+	return "", SavedCalculation{}, false
+}
+
 func newID() (string, error) {
-	b := make([]byte, 8)
+	return newToken(8)
+}
+
+func newToken(bytesLen int) (string, error) {
+	b := make([]byte, bytesLen)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}

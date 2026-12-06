@@ -156,7 +156,7 @@ func (m *Manager) Middleware(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if path == "/healthz" || strings.HasPrefix(path, "/auth/") {
+		if path == "/healthz" || strings.HasPrefix(path, "/auth/") || strings.HasPrefix(path, "/share/") {
 			next.ServeHTTP(w, r)
 			return
 		}

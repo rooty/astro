@@ -9,8 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"astro-service/internal/algorithms"
+	"astro-service/internal/auth"
+	"astro-service/internal/domain"
 	"astro-service/internal/store"
 )
 
@@ -179,5 +182,84 @@ func TestTimezoneConversion(t *testing.T) {
 	handler.ServeHTTP(recFixed, reqFixed)
 	if recFixed.Code != http.StatusOK || !strings.Contains(recFixed.Body.String(), "09:00") {
 		t.Fatalf("expected 09:00 UTC conversion for UTC+3, got %d", recFixed.Code)
+	}
+}
+
+func TestPublicShareLinkWithAuthEnabled(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	authMgr := auth.NewManager(auth.Config{
+		Enabled:       true,
+		ClientID:      "cid",
+		ClientSecret:  "csec",
+		SessionSecret: []byte("secret-key"),
+	})
+	srv, err := NewServer(reg, authMgr)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	st, err := store.NewStore(filepath.Join(t.TempDir(), "astro.json"))
+	if err != nil {
+		t.Fatalf("NewStore failed: %v", err)
+	}
+	srv.SetStore(st)
+
+	prof, err := st.CreateProfile("owner@example.com", "Анна")
+	if err != nil {
+		t.Fatalf("CreateProfile failed: %v", err)
+	}
+	alg, _ := reg.Get("avestan_globa")
+	res, err := alg.Calculate(domain.BirthInput{
+		Date:    time.Date(1995, 3, 21, 10, 0, 0, 0, time.UTC),
+		HasTime: true,
+	})
+	if err != nil {
+		t.Fatalf("Calculate failed: %v", err)
+	}
+	calc, err := st.AddCalculation("owner@example.com", prof.ID, "Москва", res)
+	if err != nil {
+		t.Fatalf("AddCalculation failed: %v", err)
+	}
+	token, err := st.EnableShare("owner@example.com", prof.ID, calc.ID)
+	if err != nil || token == "" {
+		t.Fatalf("EnableShare failed: %v", err)
+	}
+
+	handler := srv.Routes()
+
+	// Unauthenticated request to / redirects to /auth/login
+	recRoot := httptest.NewRecorder()
+	handler.ServeHTTP(recRoot, httptest.NewRequest(http.MethodGet, "/", nil))
+	if recRoot.Code != http.StatusFound {
+		t.Fatalf("expected 302 on / without auth, got %d", recRoot.Code)
+	}
+
+	// Unauthenticated request to /share/{token} succeeds!
+	recShare := httptest.NewRecorder()
+	handler.ServeHTTP(recShare, httptest.NewRequest(http.MethodGet, "/share/"+token, nil))
+	if recShare.Code != http.StatusOK || !strings.Contains(recShare.Body.String(), "Анна") || !strings.Contains(recShare.Body.String(), "<svg") {
+		t.Fatalf("expected 200 public share page, got %d", recShare.Code)
+	}
+
+	// Unauthenticated request to /share/{token}/svg and /csv also succeed
+	recSVG := httptest.NewRecorder()
+	handler.ServeHTTP(recSVG, httptest.NewRequest(http.MethodGet, "/share/"+token+"/svg?kind=wheel", nil))
+	if recSVG.Code != http.StatusOK || !strings.Contains(recSVG.Body.String(), "<svg") {
+		t.Fatalf("expected 200 public share SVG, got %d", recSVG.Code)
+	}
+
+	recCSV := httptest.NewRecorder()
+	handler.ServeHTTP(recCSV, httptest.NewRequest(http.MethodGet, "/share/"+token+"/csv?kind=positions", nil))
+	if recCSV.Code != http.StatusOK || !strings.Contains(recCSV.Body.String(), "Солнце") {
+		t.Fatalf("expected 200 public share CSV, got %d", recCSV.Code)
+	}
+
+	// Revoking share makes /share/{token} return 404
+	if err := st.RevokeShare("owner@example.com", prof.ID, calc.ID); err != nil {
+		t.Fatalf("RevokeShare failed: %v", err)
+	}
+	recRevoked := httptest.NewRecorder()
+	handler.ServeHTTP(recRevoked, httptest.NewRequest(http.MethodGet, "/share/"+token, nil))
+	if recRevoked.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after RevokeShare, got %d", recRevoked.Code)
 	}
 }
