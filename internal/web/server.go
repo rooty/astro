@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"astro-service/internal/algorithms"
 	"astro-service/internal/auth"
@@ -84,6 +85,7 @@ type formState struct {
 	DatesRaw        string
 	Algo            string
 	City            string
+	Timezone        string
 	Lat             string
 	Lon             string
 	ShowWheel       bool
@@ -108,6 +110,7 @@ type pageData struct {
 	ActiveCalcID     string
 	SavedNotice      string
 	Algorithms       []domain.AlgorithmInfo
+	Timezones        []geo.TimezoneOption
 	SelectedAlgoDesc string
 	Form             formState
 	Results          []renderedResult
@@ -129,11 +132,15 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	latStr := q.Get("lat")
 	lonStr := q.Get("lon")
 	cityStr := q.Get("city")
+	tzStr := strings.TrimSpace(q.Get("tz"))
 	if latStr == "" && lonStr == "" {
 		latStr = "55.7558"
 		lonStr = "37.6173"
 		if cityStr == "" {
 			cityStr = "Москва"
+		}
+		if tzStr == "" {
+			tzStr = "Europe/Moscow"
 		}
 	} else {
 		if latStr == "" {
@@ -141,6 +148,9 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		if lonStr == "" {
 			lonStr = "37.6173"
+		}
+		if tzStr == "" {
+			tzStr = "UTC"
 		}
 	}
 
@@ -190,11 +200,13 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		ActiveProfile: activeProfile,
 		ActiveCalcID:  calcID,
 		Algorithms:    s.registry.List(),
+		Timezones:     geo.Timezones(),
 		Form: formState{
 			ProfileID:       profileID,
 			DatesRaw:        datesRaw,
 			Algo:            algoID,
 			City:            cityStr,
+			Timezone:        tzStr,
 			Lat:             latStr,
 			Lon:             lonStr,
 			ShowWheel:       showWheel,
@@ -205,10 +217,17 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
+	loc, err := loadLocation(tzStr)
+	if err != nil {
+		data.Error = fmt.Sprintf("Неизвестный часовой пояс: %s", tzStr)
+		s.renderPage(w, http.StatusBadRequest, data)
+		return
+	}
+
 	if activeProfile != nil && calcID != "" {
 		for _, sc := range activeProfile.Calculations {
 			if sc.ID == calcID {
-				data.Results = append(data.Results, toRenderedResult(sc.Result))
+				data.Results = append(data.Results, toRenderedResult(sc.Result, loc))
 				data.Form.Algo = sc.AlgorithmID
 				if alg, ok := s.registry.Get(sc.AlgorithmID); ok {
 					data.SelectedAlgoDesc = alg.Info().Description
@@ -240,7 +259,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inputs, err := parseDatesList(datesRaw, lat, lon)
+	inputs, err := parseDatesList(datesRaw, loc, lat, lon)
 	if err != nil {
 		data.Error = err.Error()
 		s.renderPage(w, http.StatusBadRequest, data)
@@ -261,7 +280,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 				savedCount++
 			}
 		}
-		data.Results = append(data.Results, toRenderedResult(res))
+		data.Results = append(data.Results, toRenderedResult(res, loc))
 	}
 	if savedCount > 0 {
 		if p, ok := s.store.GetProfile(ownerEmail, activeProfile.ID); ok {
@@ -274,15 +293,24 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, http.StatusOK, data)
 }
 
-func toRenderedResult(res domain.ChartResult) renderedResult {
-	dateFmt := res.Input.Date.Format("2006-01-02 15:04 UTC")
+func toRenderedResult(res domain.ChartResult, loc *time.Location) renderedResult {
+	utcTime := res.Input.Date.UTC()
+	if loc == nil {
+		loc = time.UTC
+	}
+	localTime := utcTime.In(loc)
+	var dateFmt string
 	if !res.Input.HasTime {
-		dateFmt = res.Input.Date.Format("2006-01-02") + " (полдень UTC)"
+		dateFmt = localTime.Format("2006-01-02") + " (полдень " + loc.String() + ")"
+	} else if loc.String() == "UTC" {
+		dateFmt = utcTime.Format("2006-01-02 15:04 UTC")
+	} else {
+		dateFmt = fmt.Sprintf("%s (%s / %s UTC)", localTime.Format("2006-01-02 15:04"), loc.String(), utcTime.Format("15:04"))
 	}
 	return renderedResult{
 		Chart:         res,
 		DateFormatted: dateFmt,
-		DateQuery:     url.QueryEscape(res.Input.Date.Format("2006-01-02 15:04")),
+		DateQuery:     url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
 		WheelSVG:      template.HTML(render.RenderWheelSVG(res)),
 		BalanceSVG:    template.HTML(render.RenderBalanceSVG(res)),
 	}
@@ -422,6 +450,7 @@ func (s *Server) handleAPICities(w http.ResponseWriter, r *http.Request) {
 type apiGenerateRequest struct {
 	Dates     []string `json:"dates"`
 	Algorithm string   `json:"algorithm"`
+	Timezone  string   `json:"timezone"`
 	Latitude  float64  `json:"latitude"`
 	Longitude float64  `json:"longitude"`
 }
@@ -444,10 +473,15 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dates array is required", http.StatusBadRequest)
 		return
 	}
+	loc, err := loadLocation(req.Timezone)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	results := make([]domain.ChartResult, 0, len(req.Dates))
 	for _, raw := range req.Dates {
-		inp, err := parseSingleDate(raw, req.Latitude, req.Longitude)
+		inp, err := parseSingleDate(raw, loc, req.Latitude, req.Longitude)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -479,14 +513,34 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 	}
 	lat, _ := strconv.ParseFloat(q.Get("lat"), 64)
 	lon, _ := strconv.ParseFloat(q.Get("lon"), 64)
-	inp, err := parseSingleDate(q.Get("date"), lat, lon)
+	// DateQuery is always passed in UTC from the rendered result links
+	inp, err := parseSingleDate(q.Get("date"), time.UTC, lat, lon)
 	if err != nil {
 		return domain.ChartResult{}, err
 	}
 	return alg.Calculate(inp)
 }
 
-func parseDatesList(raw string, lat, lon float64) ([]domain.BirthInput, error) {
+func loadLocation(tzName string) (*time.Location, error) {
+	tzName = strings.TrimSpace(tzName)
+	if tzName == "" || strings.EqualFold(tzName, "UTC") {
+		return time.UTC, nil
+	}
+	if strings.HasPrefix(strings.ToUpper(tzName), "UTC") {
+		offStr := strings.TrimSpace(tzName[3:])
+		offHours, err := strconv.Atoi(offStr)
+		if err == nil && offHours >= -12 && offHours <= 14 {
+			return time.FixedZone(tzName, offHours*3600), nil
+		}
+	}
+	loc, err := time.LoadLocation(tzName)
+	if err != nil {
+		return nil, fmt.Errorf("неизвестный часовой пояс %q", tzName)
+	}
+	return loc, nil
+}
+
+func parseDatesList(raw string, loc *time.Location, lat, lon float64) ([]domain.BirthInput, error) {
 	lines := strings.Split(raw, "\n")
 	var inputs []domain.BirthInput
 	for _, line := range lines {
@@ -494,7 +548,7 @@ func parseDatesList(raw string, lat, lon float64) ([]domain.BirthInput, error) {
 		if line == "" {
 			continue
 		}
-		inp, err := parseSingleDate(line, lat, lon)
+		inp, err := parseSingleDate(line, loc, lat, lon)
 		if err != nil {
 			return nil, err
 		}
@@ -506,12 +560,26 @@ func parseDatesList(raw string, lat, lon float64) ([]domain.BirthInput, error) {
 	return inputs, nil
 }
 
-func parseSingleDate(raw string, lat, lon float64) (domain.BirthInput, error) {
+func parseSingleDate(raw string, loc *time.Location, lat, lon float64) (domain.BirthInput, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return domain.BirthInput{}, fmt.Errorf("пустая дата рождения")
 	}
-	if t, err := time.Parse("2006-01-02 15:04", raw); err == nil {
+	if loc == nil {
+		loc = time.UTC
+	}
+	// Support explicit offset in the line itself (e.g. "1992-07-14 09:30 +04:00" or RFC3339)
+	for _, layout := range []string{"2006-01-02 15:04 -07:00", "2006-01-02 15:04 Z07:00", time.RFC3339} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return domain.BirthInput{
+				Date:      t.UTC(),
+				HasTime:   true,
+				Latitude:  lat,
+				Longitude: lon,
+			}, nil
+		}
+	}
+	if t, err := time.ParseInLocation("2006-01-02 15:04", raw, loc); err == nil {
 		return domain.BirthInput{
 			Date:      t.UTC(),
 			HasTime:   true,
@@ -519,7 +587,7 @@ func parseSingleDate(raw string, lat, lon float64) (domain.BirthInput, error) {
 			Longitude: lon,
 		}, nil
 	}
-	if t, err := time.Parse("2006-01-02", raw); err == nil {
+	if t, err := time.ParseInLocation("2006-01-02", raw, loc); err == nil {
 		return domain.BirthInput{
 			Date:      t.Add(12 * time.Hour).UTC(),
 			HasTime:   false,

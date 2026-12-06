@@ -351,7 +351,12 @@
           </select>
         </div>
         <div style="grid-column: span 2;">
-          <label for="dates">Даты рождения (по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
+          <label for="dates">Даты рождения (местное время — по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
+          <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
+            <input id="pick-date" type="date" style="width: auto; flex: 1; min-width: 140px;" />
+            <input id="pick-time" type="time" value="12:00" style="width: auto; min-width: 110px;" />
+            <button id="add-date-btn" class="btn-secondary" type="button">+ Добавить дату</button>
+          </div>
           <textarea id="dates" name="dates" placeholder="1992-07-14 09:30&#10;1988-11-03 18:15">{{.Form.DatesRaw}}</textarea>
         </div>
         <div>
@@ -363,9 +368,17 @@
           </select>
         </div>
         <div class="city-wrap">
-          <label for="city">Город (поиск координат)</label>
+          <label for="city">Город (поиск координат и пояса)</label>
           <input id="city" name="city" type="text" autocomplete="off" placeholder="Начните вводить город..." value="{{.Form.City}}" />
           <div id="city-dropdown" class="city-dropdown"></div>
+        </div>
+        <div>
+          <label for="tz">Часовой пояс (местное время)</label>
+          <select id="tz" name="tz">
+            {{range .Timezones}}
+              <option value="{{.ID}}" {{if eq $.Form.Timezone .ID}}selected{{end}}>{{.Label}}</option>
+            {{end}}
+          </select>
         </div>
         <div>
           <label for="lat">Широта (°)</label>
@@ -570,6 +583,21 @@
       const dropdown = document.getElementById('city-dropdown');
       const latInput = document.getElementById('lat');
       const lonInput = document.getElementById('lon');
+      const tzSelect = document.getElementById('tz');
+      const pickDate = document.getElementById('pick-date');
+      const pickTime = document.getElementById('pick-time');
+      const addDateBtn = document.getElementById('add-date-btn');
+      const datesArea = document.getElementById('dates');
+
+      if (addDateBtn && pickDate && datesArea) {
+        addDateBtn.addEventListener('click', function () {
+          if (!pickDate.value) return;
+          const entry = pickTime && pickTime.value ? (pickDate.value + ' ' + pickTime.value) : pickDate.value;
+          const cur = datesArea.value.trim();
+          datesArea.value = cur ? (cur + '\n' + entry) : entry;
+        });
+      }
+
       if (!cityInput || !dropdown) return;
 
       let timer = null;
@@ -598,6 +626,9 @@
               cityInput.value = c.name;
               latInput.value = c.lat;
               lonInput.value = c.lon;
+              if (c.timezone && tzSelect) {
+                tzSelect.value = c.timezone;
+              }
               dropdown.classList.remove('open');
             });
             dropdown.appendChild(div);

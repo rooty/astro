@@ -152,3 +152,32 @@ func TestProfilePersistenceFlow(t *testing.T) {
 		t.Fatalf("expected 1 calculation remaining, got %d", len(prof.Calculations))
 	}
 }
+
+func TestTimezoneConversion(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	handler := srv.Routes()
+
+	// July 1992 in Europe/Moscow had summer time (+04:00), so 09:30 -> 05:30 UTC
+	req := httptest.NewRequest(http.MethodGet, "/?dates=1992-07-14+09:30&tz=Europe/Moscow", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "05:30") || !strings.Contains(body, "Europe/Moscow") {
+		t.Fatalf("expected 05:30 UTC conversion for Europe/Moscow in July 1992")
+	}
+
+	// Fixed offset UTC+3: 12:00 -> 09:00 UTC
+	reqFixed := httptest.NewRequest(http.MethodGet, "/?dates=2000-01-01+12:00&tz=UTC%2B3", nil)
+	recFixed := httptest.NewRecorder()
+	handler.ServeHTTP(recFixed, reqFixed)
+	if recFixed.Code != http.StatusOK || !strings.Contains(recFixed.Body.String(), "09:00") {
+		t.Fatalf("expected 09:00 UTC conversion for UTC+3, got %d", recFixed.Code)
+	}
+}
