@@ -16,6 +16,7 @@ import (
 	"astro-service/internal/auth"
 	"astro-service/internal/domain"
 	"astro-service/internal/geo"
+	"astro-service/internal/interpret"
 	"astro-service/internal/render"
 	"astro-service/internal/store"
 )
@@ -99,14 +100,16 @@ type formState struct {
 	ShowPositions   bool
 	ShowAspects     bool
 	ShowDispositors bool
+	ShowInterpret   bool
 }
 
 type renderedResult struct {
-	Chart         domain.ChartResult
-	DateFormatted string
-	DateQuery     string
-	WheelSVG      template.HTML
-	BalanceSVG    template.HTML
+	Chart          domain.ChartResult
+	DateFormatted  string
+	DateQuery      string
+	WheelSVG       template.HTML
+	BalanceSVG     template.HTML
+	Interpretation interpret.Report
 }
 
 type pageData struct {
@@ -194,9 +197,9 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reports := q["reports"]
-	showWheel, showBalance, showPositions, showAspects, showDispositors := true, true, true, true, true
+	showWheel, showBalance, showPositions, showAspects, showDispositors, showInterpret := true, true, true, true, true, true
 	if len(reports) > 0 {
-		showWheel, showBalance, showPositions, showAspects, showDispositors = false, false, false, false, false
+		showWheel, showBalance, showPositions, showAspects, showDispositors, showInterpret = false, false, false, false, false, false
 		for _, rep := range reports {
 			switch rep {
 			case "wheel":
@@ -209,6 +212,8 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 				showAspects = true
 			case "dispositors":
 				showDispositors = true
+			case "interpret":
+				showInterpret = true
 			}
 		}
 	}
@@ -233,6 +238,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			ShowPositions:   showPositions,
 			ShowAspects:     showAspects,
 			ShowDispositors: showDispositors,
+			ShowInterpret:   showInterpret,
 		},
 	}
 	if q.Get("base_saved") == "1" && activeProfile != nil {
@@ -330,11 +336,12 @@ func toRenderedResult(res domain.ChartResult, loc *time.Location) renderedResult
 		dateFmt = fmt.Sprintf("%s (%s / %s UTC)", localTime.Format("2006-01-02 15:04"), loc.String(), utcTime.Format("15:04"))
 	}
 	return renderedResult{
-		Chart:         res,
-		DateFormatted: dateFmt,
-		DateQuery:     url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
-		WheelSVG:      template.HTML(render.RenderWheelSVG(res)),
-		BalanceSVG:    template.HTML(render.RenderBalanceSVG(res)),
+		Chart:          res,
+		DateFormatted:  dateFmt,
+		DateQuery:      url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
+		WheelSVG:       template.HTML(render.RenderWheelSVG(res)),
+		BalanceSVG:     template.HTML(render.RenderBalanceSVG(res)),
+		Interpretation: interpret.Build(res),
 	}
 }
 

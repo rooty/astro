@@ -455,6 +455,7 @@
         <label class="check-item"><input type="checkbox" name="reports" value="positions" {{if .Form.ShowPositions}}checked{{end}} /> Таблица: Положения и афетика</label>
         <label class="check-item"><input type="checkbox" name="reports" value="aspects" {{if .Form.ShowAspects}}checked{{end}} /> Таблица: Аспекты</label>
         <label class="check-item"><input type="checkbox" name="reports" value="dispositors" {{if .Form.ShowDispositors}}checked{{end}} /> Таблица: Формула души (диспозиторы)</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="interpret" {{if .Form.ShowInterpret}}checked{{end}} /> Расшифровка расчёта</label>
       </div>
 
       {{if .SelectedAlgoDesc}}
@@ -646,6 +647,27 @@
                 </table>
               </div>
             {{end}}
+          </div>
+        {{end}}
+
+        {{if $.Form.ShowInterpret}}
+          <div class="card" style="margin-top: 20px;">
+            <div class="card-head">
+              <h3>Расшифровка расчёта</h3>
+              <span class="badge">{{.Interpretation.Headline}}</span>
+            </div>
+            <div style="display: grid; gap: 14px;">
+              {{range .Interpretation.Sections}}
+                <div style="background: var(--bg); border: 1px solid var(--surface-2); border-radius: 10px; padding: 12px 16px;">
+                  <h4 style="margin: 0 0 8px; font-size: 0.95rem; color: var(--accent);">{{.Title}}</h4>
+                  <ul style="margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; color: var(--text); line-height: 1.45;">
+                    {{range .Items}}
+                      <li>{{.}}</li>
+                    {{end}}
+                  </ul>
+                </div>
+              {{end}}
+            </div>
           </div>
         {{end}}
       </section>
