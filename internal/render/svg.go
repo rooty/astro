@@ -64,8 +64,8 @@ func RenderWheelSVG(res domain.ChartResult) string {
 	}
 
 	// Inner circle & house/aspect ring
-	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="#0b1220" stroke="#334155" stroke-width="1.5"/>`, cx, cy, signInnerR))
-	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="#1e293b" stroke-width="1"/>`, cx, cy, innerR))
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="#0b1220" stroke="#475569" stroke-width="1.6"/>`, cx, cy, signInnerR))
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="#334155" stroke-width="1.5"/>`, cx, cy, innerR))
 
 	// Lookup map for planet coordinates
 	posMap := make(map[string]domain.PlanetPosition, len(res.Positions))
@@ -87,20 +87,26 @@ func RenderWheelSVG(res domain.ChartResult) string {
 		switch asp.Group {
 		case "Творческий":
 			color = "#34d399"
-			dash = ` stroke-dasharray="2 2"`
+			dash = ` stroke-dasharray="4 3"`
 		case "Кармический":
 			color = "#c084fc"
-			dash = ` stroke-dasharray="5 2"`
+			dash = ` stroke-dasharray="6 3"`
 		default:
 			if !asp.Harmonic {
-				color = "#f87171"
-				dash = ` stroke-dasharray="4 3"`
+				color = "#fb7185"
+				if asp.Angle == 90 {
+					dash = ` stroke-dasharray="7 3"`
+				}
 			}
 		}
-		opacity := 0.35 + 0.55*(asp.Exactness/100.0)
+		opacity := 0.65 + 0.35*(asp.Exactness/100.0)
+		width := 2.2
+		if asp.Exactness >= 70 {
+			width = 2.9
+		}
 		b.WriteString(fmt.Sprintf(
-			`<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="%s" stroke-width="1.4" stroke-opacity="%.2f"%s><title>%s %s %s (орбис %.2f°)</title></line>`,
-			x1, y1, x2, y2, color, opacity, dash,
+			`<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="%s" stroke-width="%.1f" stroke-opacity="%.2f" stroke-linecap="round"%s><title>%s %s %s (орбис %.2f°)</title></line>`,
+			x1, y1, x2, y2, color, width, opacity, dash,
 			html.EscapeString(asp.BodyA), html.EscapeString(asp.Symbol), html.EscapeString(asp.BodyB), asp.Orb,
 		))
 	}
@@ -149,7 +155,8 @@ func RenderWheelSVG(res domain.ChartResult) string {
 		))
 	}
 
-	// Center label
+	// Center label with subtle backdrop so aspect lines stay crisp around it
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="42" fill="#0b1220" fill-opacity="0.72" stroke="#1e293b" stroke-width="1"/>`, cx, cy))
 	dateStr := res.Input.Date.Format("2006-01-02")
 	b.WriteString(fmt.Sprintf(
 		`<text x="%.0f" y="%.0f" fill="#94a3b8" font-size="11" text-anchor="middle">%s</text>`,
