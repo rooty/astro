@@ -30,7 +30,7 @@ func RenderWheelSVG(res domain.ChartResult) string {
 
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" class="astro-svg wheel-svg">`, size, size))
-	b.WriteString(`<rect width="100%" height="100%" fill="#1c1409" rx="16"/>`)
+	b.WriteString(`<rect width="100%" height="100%" fill="#0f172a" rx="16"/>`)
 
 	// Zodiac sectors
 	elemColors := map[domain.Element]string{
@@ -51,21 +51,21 @@ func RenderWheelSVG(res domain.ChartResult) string {
 		sign := astro.Signs[i]
 		fill := elemColors[sign.Element]
 		b.WriteString(fmt.Sprintf(
-			`<path d="M %.2f %.2f A %.0f %.0f 0 0 0 %.2f %.2f L %.2f %.2f A %.0f %.0f 0 0 1 %.2f %.2f Z" fill="%s" fill-opacity="0.45" stroke="#4a3519" stroke-width="1"/>`,
+			`<path d="M %.2f %.2f A %.0f %.0f 0 0 0 %.2f %.2f L %.2f %.2f A %.0f %.0f 0 0 1 %.2f %.2f Z" fill="%s" fill-opacity="0.45" stroke="#334155" stroke-width="1"/>`,
 			x1, y1, outerR, outerR, x2, y2, x3, y3, signInnerR, signInnerR, x4, y4, fill,
 		))
 
 		midDeg := startDeg + 15.0
 		sx, sy := polar(cx, cy, (outerR+signInnerR)/2.0, midDeg)
 		b.WriteString(fmt.Sprintf(
-			`<text x="%.2f" y="%.2f" fill="#fef3c7" font-size="16" text-anchor="middle" dominant-baseline="central">%s</text>`,
+			`<text x="%.2f" y="%.2f" fill="#e2e8f0" font-size="16" text-anchor="middle" dominant-baseline="central">%s</text>`,
 			sx, sy, html.EscapeString(sign.Symbol),
 		))
 	}
 
 	// Inner circle & house/aspect ring
-	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="#120d06" stroke="#4a3519" stroke-width="1.5"/>`, cx, cy, signInnerR))
-	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="#291d0e" stroke-width="1"/>`, cx, cy, innerR))
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="#0b1220" stroke="#334155" stroke-width="1.5"/>`, cx, cy, signInnerR))
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="#1e293b" stroke-width="1"/>`, cx, cy, innerR))
 
 	// Lookup map for planet coordinates
 	posMap := make(map[string]domain.PlanetPosition, len(res.Positions))
@@ -126,11 +126,11 @@ func RenderWheelSVG(res domain.ChartResult) string {
 
 		px, py := polar(cx, cy, rOffset, p.Longitude)
 		b.WriteString(fmt.Sprintf(
-			`<circle cx="%.2f" cy="%.2f" r="13" fill="#291d0e" stroke="#f59e0b" stroke-width="1.2"/>`,
+			`<circle cx="%.2f" cy="%.2f" r="13" fill="#1e293b" stroke="#60a5fa" stroke-width="1.2"/>`,
 			px, py,
 		))
 		b.WriteString(fmt.Sprintf(
-			`<text x="%.2f" y="%.2f" fill="#fef3c7" font-size="13" text-anchor="middle" dominant-baseline="central"><title>%s: %.1f° %s</title>%s</text>`,
+			`<text x="%.2f" y="%.2f" fill="#f8fafc" font-size="13" text-anchor="middle" dominant-baseline="central"><title>%s: %.1f° %s</title>%s</text>`,
 			px, py, html.EscapeString(p.Name), p.DegreeInSign, html.EscapeString(p.SignName), html.EscapeString(p.Symbol),
 		))
 	}
@@ -138,11 +138,11 @@ func RenderWheelSVG(res domain.ChartResult) string {
 	// Center label
 	dateStr := res.Input.Date.Format("2006-01-02")
 	b.WriteString(fmt.Sprintf(
-		`<text x="%.0f" y="%.0f" fill="#d6b88d" font-size="11" text-anchor="middle">%s</text>`,
+		`<text x="%.0f" y="%.0f" fill="#94a3b8" font-size="11" text-anchor="middle">%s</text>`,
 		cx, cy-6, html.EscapeString(dateStr),
 	))
 	b.WriteString(fmt.Sprintf(
-		`<text x="%.0f" y="%.0f" fill="#fde68a" font-size="11" font-weight="600" text-anchor="middle">%s</text>`,
+		`<text x="%.0f" y="%.0f" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">%s</text>`,
 		cx, cy+10, html.EscapeString(res.AlgorithmID),
 	))
 
@@ -159,9 +159,9 @@ func RenderBalanceSVG(res domain.ChartResult) string {
 
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" class="astro-svg balance-svg">`, width, height))
-	b.WriteString(`<rect width="100%" height="100%" fill="#1c1409" rx="16"/>`)
+	b.WriteString(`<rect width="100%" height="100%" fill="#0f172a" rx="16"/>`)
 
-	b.WriteString(`<text x="24" y="34" fill="#fef3c7" font-size="15" font-weight="600">Баланс стихий</text>`)
+	b.WriteString(`<text x="24" y="34" fill="#f8fafc" font-size="15" font-weight="600">Баланс стихий</text>`)
 	elemColors := map[string]string{
 		"Огонь":  "#ef4444",
 		"Земля":  "#22c55e",
@@ -179,15 +179,15 @@ func RenderBalanceSVG(res domain.ChartResult) string {
 		if color == "" {
 			color = "#60a5fa"
 		}
-		b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#fde68a" font-size="13">%s</text>`, y+15, html.EscapeString(entry.Label)))
-		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.0f" height="18" rx="4" fill="#291d0e"/>`, startX, y, barMaxW))
+		b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#cbd5e1" font-size="13">%s</text>`, y+15, html.EscapeString(entry.Label)))
+		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.0f" height="18" rx="4" fill="#1e293b"/>`, startX, y, barMaxW))
 		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.1f" height="18" rx="4" fill="%s"/>`, startX, y, w, color))
-		b.WriteString(fmt.Sprintf(`<text x="%.0f" y="%.0f" fill="#fef3c7" font-size="12">%d (%.1f%%)</text>`, startX+barMaxW+14, y+14, entry.Count, entry.Percent))
+		b.WriteString(fmt.Sprintf(`<text x="%.0f" y="%.0f" fill="#e2e8f0" font-size="12">%d (%.1f%%)</text>`, startX+barMaxW+14, y+14, entry.Count, entry.Percent))
 		y += 30
 	}
 
 	y += 22
-	b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#fef3c7" font-size="15" font-weight="600">Баланс модальностей</text>`, y))
+	b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#f8fafc" font-size="15" font-weight="600">Баланс модальностей</text>`, y))
 	y += 18
 	modColors := map[string]string{
 		"Кардинальный":  "#f59e0b",
@@ -204,10 +204,10 @@ func RenderBalanceSVG(res domain.ChartResult) string {
 		if color == "" {
 			color = "#60a5fa"
 		}
-		b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#fde68a" font-size="13">%s</text>`, y+15, html.EscapeString(entry.Label)))
-		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.0f" height="18" rx="4" fill="#291d0e"/>`, startX, y, barMaxW))
+		b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#cbd5e1" font-size="13">%s</text>`, y+15, html.EscapeString(entry.Label)))
+		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.0f" height="18" rx="4" fill="#1e293b"/>`, startX, y, barMaxW))
 		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.1f" height="18" rx="4" fill="%s"/>`, startX, y, w, color))
-		b.WriteString(fmt.Sprintf(`<text x="%.0f" y="%.0f" fill="#fef3c7" font-size="12">%d (%.1f%%)</text>`, startX+barMaxW+14, y+14, entry.Count, entry.Percent))
+		b.WriteString(fmt.Sprintf(`<text x="%.0f" y="%.0f" fill="#e2e8f0" font-size="12">%d (%.1f%%)</text>`, startX+barMaxW+14, y+14, entry.Count, entry.Percent))
 		y += 30
 	}
 

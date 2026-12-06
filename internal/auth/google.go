@@ -190,11 +190,11 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Вход — Astro Service</title>
   <style>
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at top, #291b08 0%, #120d06 72%); color: #fef3c7; display: grid; place-items: center; min-height: 100vh; }
-    .card { background: #1c1409; border: 1px solid #4a3519; border-radius: 16px; padding: 32px; max-width: 380px; width: 90%; text-align: center; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #020617; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 32px; max-width: 380px; width: 90%; text-align: center; }
     h1 { margin: 0 0 10px; font-size: 1.4rem; }
-    p { margin: 0 0 24px; color: #d6b88d; font-size: 0.92rem; }
-    a.btn { display: inline-block; background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #120d06; text-decoration: none; font-weight: 700; padding: 11px 22px; border-radius: 8px; }
+    p { margin: 0 0 24px; color: #94a3b8; font-size: 0.92rem; }
+    a.btn { display: inline-block; background: linear-gradient(135deg, #38bdf8, #818cf8); color: #020617; text-decoration: none; font-weight: 700; padding: 11px 22px; border-radius: 8px; }
     a.btn:hover { opacity: 0.92; }
   </style>
 </head>
