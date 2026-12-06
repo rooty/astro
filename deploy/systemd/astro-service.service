@@ -1,0 +1,28 @@
+[Unit]
+Description=Astro Service (Go Web Service for Astrological Charts & Tables)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=astro
+Group=astro
+WorkingDirectory=/opt/astro-service
+EnvironmentFile=-/opt/astro-service/.env
+ExecStart=/opt/astro-service/astro-service
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/astro-service/data
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=astro-service
+
+[Install]
+WantedBy=multi-user.target
