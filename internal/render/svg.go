@@ -58,7 +58,7 @@ func RenderWheelSVG(res domain.ChartResult) string {
 		midDeg := startDeg + 15.0
 		sx, sy := polar(cx, cy, (outerR+signInnerR)/2.0, midDeg)
 		b.WriteString(fmt.Sprintf(
-			`<text x="%.2f" y="%.2f" fill="#e2e8f0" font-size="16" text-anchor="middle" dominant-baseline="central">%s</text>`,
+			`<text x="%.2f" y="%.2f" fill="#ffffff" font-size="20" font-weight="600" font-family="'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols', sans-serif" text-anchor="middle" dominant-baseline="central">%s</text>`,
 			sx, sy, html.EscapeString(sign.Symbol),
 		))
 	}
@@ -105,32 +105,46 @@ func RenderWheelSVG(res domain.ChartResult) string {
 		))
 	}
 
-	// Planets with simple angular collision stagger
-	for idx, p := range res.Positions {
+	// Planets with multi-tier angular collision stagger
+	placedLons := make([]float64, 0, len(res.Positions))
+	placedRadii := make([]float64, 0, len(res.Positions))
+	for _, p := range res.Positions {
 		rOffset := planetR
-		for prev := 0; prev < idx; prev++ {
-			diff := math.Abs(p.Longitude - res.Positions[prev].Longitude)
-			if diff > 180 {
-				diff = 360 - diff
+		for tier := 0; tier < 3; tier++ {
+			conflict := false
+			for k, prevLon := range placedLons {
+				if math.Abs(placedRadii[k]-rOffset) > 10 {
+					continue
+				}
+				diff := math.Abs(p.Longitude - prevLon)
+				if diff > 180 {
+					diff = 360 - diff
+				}
+				if diff < 16 {
+					conflict = true
+					break
+				}
 			}
-			if diff < 12 {
-				rOffset -= 20
+			if !conflict {
 				break
 			}
+			rOffset -= 26
 		}
+		placedLons = append(placedLons, p.Longitude)
+		placedRadii = append(placedRadii, rOffset)
 
 		// Tick on innerR
 		tx1, ty1 := polar(cx, cy, signInnerR, p.Longitude)
-		tx2, ty2 := polar(cx, cy, signInnerR-8, p.Longitude)
-		b.WriteString(fmt.Sprintf(`<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#94a3b8" stroke-width="1"/>`, tx1, ty1, tx2, ty2))
+		tx2, ty2 := polar(cx, cy, signInnerR-10, p.Longitude)
+		b.WriteString(fmt.Sprintf(`<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#cbd5e1" stroke-width="1.4"/>`, tx1, ty1, tx2, ty2))
 
 		px, py := polar(cx, cy, rOffset, p.Longitude)
 		b.WriteString(fmt.Sprintf(
-			`<circle cx="%.2f" cy="%.2f" r="13" fill="#1e293b" stroke="#60a5fa" stroke-width="1.2"/>`,
+			`<circle cx="%.2f" cy="%.2f" r="17" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>`,
 			px, py,
 		))
 		b.WriteString(fmt.Sprintf(
-			`<text x="%.2f" y="%.2f" fill="#f8fafc" font-size="13" text-anchor="middle" dominant-baseline="central"><title>%s: %.1f° %s</title>%s</text>`,
+			`<text x="%.2f" y="%.2f" fill="#ffffff" font-size="18" font-weight="700" font-family="'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols', sans-serif" text-anchor="middle" dominant-baseline="central"><title>%s: %.1f° %s</title>%s</text>`,
 			px, py, html.EscapeString(p.Name), p.DegreeInSign, html.EscapeString(p.SignName), html.EscapeString(p.Symbol),
 		))
 	}
