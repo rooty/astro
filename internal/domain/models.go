@@ -1,0 +1,110 @@
+package domain
+
+import "time"
+
+// BirthInput represents the input parameters for astrological calculations.
+type BirthInput struct {
+	Date      time.Time `json:"date"`
+	HasTime   bool      `json:"has_time"`
+	Latitude  float64   `json:"latitude"`
+	Longitude float64   `json:"longitude"`
+	Label     string    `json:"label,omitempty"`
+}
+
+// Element represents one of the four classical elements.
+type Element string
+
+const (
+	ElementFire  Element = "Огонь"
+	ElementEarth Element = "Земля"
+	ElementAir   Element = "Воздух"
+	ElementWater Element = "Вода"
+)
+
+// Modality represents one of the three zodiac modalities.
+type Modality string
+
+const (
+	ModalityCardinal Modality = "Кардинальный"
+	ModalityFixed    Modality = "Фиксированный"
+	ModalityMutable  Modality = "Мутабельный"
+)
+
+// PlanetPosition describes a celestial body's computed position.
+type PlanetPosition struct {
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Symbol       string   `json:"symbol"`
+	Longitude    float64  `json:"longitude"`
+	SignIndex    int      `json:"sign_index"`
+	SignName     string   `json:"sign_name"`
+	SignSymbol   string   `json:"sign_symbol"`
+	DegreeInSign float64  `json:"degree_in_sign"`
+	Element      Element  `json:"element"`
+	Modality     Modality `json:"modality"`
+	House        int      `json:"house"`
+	Dignity      string   `json:"dignity"`
+	AfetikaScore int      `json:"afetika_score"`
+}
+
+// Aspect describes an angular relationship between two celestial bodies.
+type Aspect struct {
+	BodyA     string  `json:"body_a"`
+	BodyB     string  `json:"body_b"`
+	Name      string  `json:"name"`
+	Symbol    string  `json:"symbol"`
+	Group     string  `json:"group"`
+	Angle     float64 `json:"angle"`
+	Orb       float64 `json:"orb"`
+	Exactness float64 `json:"exactness"`
+	Harmonic  bool    `json:"harmonic"`
+}
+
+// DispositorLink describes a planet-to-sign-ruler link for Formula Dushi (dispositor chains).
+type DispositorLink struct {
+	Body        string `json:"body"`
+	Symbol      string `json:"symbol"`
+	SignName    string `json:"sign_name"`
+	Ruler       string `json:"ruler"`
+	RulerSymbol string `json:"ruler_symbol"`
+	InCenter    bool   `json:"in_center"`
+}
+
+// BalanceEntry holds counts and percentages for a category.
+type BalanceEntry struct {
+	Label   string  `json:"label"`
+	Count   int     `json:"count"`
+	Percent float64 `json:"percent"`
+}
+
+// ChartResult is the unified output produced by any calculation algorithm.
+type ChartResult struct {
+	Input         BirthInput       `json:"input"`
+	AlgorithmID   string           `json:"algorithm_id"`
+	AlgorithmName string           `json:"algorithm_name"`
+	Summary       string           `json:"summary"`
+	Ascendant     float64          `json:"ascendant"`
+	Positions     []PlanetPosition `json:"positions"`
+	Aspects       []Aspect         `json:"aspects"`
+	Elements      []BalanceEntry   `json:"elements"`
+	Modalities    []BalanceEntry   `json:"modalities"`
+	Dispositors   []DispositorLink `json:"dispositors,omitempty"`
+}
+
+// AlgorithmInfo describes a selectable calculation algorithm.
+type AlgorithmInfo struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// ReportType describes an available chart or table view.
+type ReportType string
+
+const (
+	ReportWheel       ReportType = "wheel"
+	ReportBalance     ReportType = "balance"
+	ReportPositions   ReportType = "positions"
+	ReportAspects     ReportType = "aspects"
+	ReportDispositors ReportType = "dispositors"
+)

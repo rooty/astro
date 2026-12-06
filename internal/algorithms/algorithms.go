@@ -1,0 +1,580 @@
+package algorithms
+
+import (
+	"fmt"
+	"math"
+	"sort"
+
+	"astro-service/internal/astro"
+	"astro-service/internal/domain"
+)
+
+// Algorithm defines a selectable astrological calculation strategy.
+type Algorithm interface {
+	Info() domain.AlgorithmInfo
+	Calculate(input domain.BirthInput) (domain.ChartResult, error)
+}
+
+// Registry holds all registered calculation algorithms.
+type Registry struct {
+	items map[string]Algorithm
+	order []string
+}
+
+// NewRegistry creates a registry preloaded with the built-in algorithms.
+func NewRegistry() *Registry {
+	r := &Registry{
+		items: make(map[string]Algorithm),
+	}
+
+	builtins := []Algorithm{
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_equal",
+				Name:        "Тропический (Равнодомный от ASC)",
+				Description: "Западный тропический зодиак (от 0° Овна), равнодомная сетка от Асцендента, классические орбисы.",
+			},
+			summary: "Расчёт в тропическом зодиаке с равнодомной системой и стандартными орбисами.",
+			opts:    calcOptions{HouseMode: houseEqual, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_placidus",
+				Name:        "Тропический (Плацидус)",
+				Description: "Классическая западная и русская система неравнодомного деления Плацидуса (с переходом на Порфирий выше 66°).",
+			},
+			summary: "Тропический зодиак с системой домов Плацидуса.",
+			opts:    calcOptions{HouseMode: housePlacidus, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_porphyry",
+				Name:        "Тропический (Порфирий)",
+				Description: "Квадрантная система домов Порфирия — популярна в русской школе для высоких широт.",
+			},
+			summary: "Тропический зодиак с квадрантной системой домов Порфирия.",
+			opts:    calcOptions{HouseMode: housePorphyry, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_wholesign",
+				Name:        "Тропический (Whole Sign / Эллинистический)",
+				Description: "Тропический зодиак с цельнознаковыми домами: знак Асцендента целиком является 1-м домом.",
+			},
+			summary: "Эллинистическая модель: тропический зодиак и цельнознаковые дома.",
+			opts:    calcOptions{HouseMode: houseWholeSign, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_solar",
+				Name:        "Солнечная карта (1-й дом = Солнце)",
+				Description: "Асцендент совмещается с положением Солнца — удобно, когда точное время рождения неизвестно.",
+			},
+			summary: "Солнечная карта: дома отсчитываются от положения Солнца (Whole Sign).",
+			opts:    calcOptions{HouseMode: houseWholeSign, SolarHouses: true, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_tight",
+				Name:        "Тропический (Строгие орбисы 50%)",
+				Description: "Тропический расчёт с урезанными вдвое орбисами — показывает только самые точные и сильные аспекты.",
+			},
+			summary: "Тропический расчёт со строгими орбисами (50% от стандарта).",
+			opts:    calcOptions{HouseMode: houseEqual, OrbScale: 0.5},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "avestan_globa",
+				Name:        "Авестийская космограмма (школа П. Глобы)",
+				Description: "Космограмма без домов с фиктивными точками (Лилит, Селена, Северный Узел), авестийской афетикой и творческими/кармическими аспектами (40°, 72°, 80°, 144°).",
+			},
+			summary: "Авестийская космограмма (П. Глоба): фиктивные точки Лилит/Селена/Раху, мажорные, творческие и кармические аспекты.",
+			opts:    calcOptions{HouseMode: houseCosmogram, IncludeFictitious: true, AvestanAspects: true, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "formula_dushi",
+				Name:        "Формула души (цепочки диспозиторов)",
+				Description: "Русская школа (А. Астрогор): космограмма с акцентом на цепочки диспозиторов и выделение планет в центре управления.",
+			},
+			summary: "Формула души: анализ цепочек диспозиторов и центров управления знаками.",
+			opts:    calcOptions{HouseMode: houseCosmogram, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "sidereal_lahiri",
+				Name:        "Сидерический (Лахири / Whole Sign)",
+				Description: "Ведический сидерический зодиак с айанамшей Лахири, цельнознаковыми домами и строгими орбисами.",
+			},
+			summary: "Сидерический расчёт (айанамша Лахири), цельнознаковые дома.",
+			opts:    calcOptions{ShiftFn: astro.LahiriAyanamsha, HouseMode: houseWholeSign, OrbScale: 0.75},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "sidereal_raman",
+				Name:        "Сидерический (Рамана / Whole Sign)",
+				Description: "Сидерический зодиак с айанамшей Б. В. Рамана и цельнознаковой системой домов.",
+			},
+			summary: "Сидерический расчёт (айанамша Рамана), цельнознаковые дома.",
+			opts:    calcOptions{ShiftFn: astro.RamanAyanamsha, HouseMode: houseWholeSign, OrbScale: 0.75},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "sidereal_fagan",
+				Name:        "Сидерический (Фаган-Брэдли)",
+				Description: "Западная сидерическая школа: айанамша Фагана-Брэдли и равнодомная сетка от Асцендента.",
+			},
+			summary: "Западный сидерический расчёт (айанамша Фагана-Брэдли).",
+			opts:    calcOptions{ShiftFn: astro.FaganBradleyAyanamsha, HouseMode: houseEqual, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "draconic",
+				Name:        "Драконический зодиак (от Лунного Узла)",
+				Description: "Все долготы отсчитываются от среднего Северного Лунного Узла (Раху = 0° Овна).",
+			},
+			summary: "Драконическая карта: начало отсчёта (0° Овна) совмещено с Северным Лунным Узлом.",
+			opts:    calcOptions{ShiftFn: astro.MeanNorthNode, HouseMode: houseWholeSign, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "heliocentric",
+				Name:        "Гелиоцентрическая система (центр — Солнце)",
+				Description: "Позиции планет относительно Солнца без геоцентрической ретроградности; Земля показана вместо Солнца.",
+			},
+			summary: "Гелиоцентрический расчёт: долготы планет вычислены относительно центра Солнца.",
+			opts:    calcOptions{Heliocentric: true, HouseMode: houseEqual, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "harmonic_4",
+				Name:        "Гармонический (4-я гармоника — динамика)",
+				Description: "Угловая 4-я гармоника (долготы ×4): выделяет точки напряжения, действий и преодоления.",
+			},
+			summary: "Карта 4-й гармоники (×4): фокус на квадратах, оппозициях и динамике.",
+			opts:    calcOptions{Harmonic: 4, HouseMode: houseEqual, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "harmonic_5",
+				Name:        "Гармонический (5-я гармоника — творчество)",
+				Description: "Угловая 5-я гармоника (долготы ×5) для оценки творческих резонансов и квинтильных связей.",
+			},
+			summary: "Карта 5-й гармоники (×5): выявление квинтильных и творческих резонансов.",
+			opts:    calcOptions{Harmonic: 5, HouseMode: houseEqual, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "harmonic_7",
+				Name:        "Гармонический (7-я гармоника — интуиция)",
+				Description: "Угловая 7-я гармоника (долготы ×7): септильные ритмы, вдохновение и нестандартное мышление.",
+			},
+			summary: "Карта 7-й гармоники (×7): анализ септильных и интуитивных резонансов.",
+			opts:    calcOptions{Harmonic: 7, HouseMode: houseEqual, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "harmonic_9",
+				Name:        "Гармонический (9-я гармоника / Навамша D9)",
+				Description: "Угловая 9-я гармоника (долготы ×9): аналог дробной карты Навамша для оценки глубинного потенциала.",
+			},
+			summary: "Карта 9-й гармоники (×9 / Навамша D9).",
+			opts:    calcOptions{Harmonic: 9, HouseMode: houseWholeSign, OrbScale: 0.85},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "harmonic_12",
+				Name:        "Гармонический (12-я гармоника / Двадашамша D12)",
+				Description: "Угловая 12-я гармоника (долготы ×12): микроструктура знаков и наследственные паттерны.",
+			},
+			summary: "Карта 12-й гармоники (×12 / Двадашамша D12).",
+			opts:    calcOptions{Harmonic: 12, HouseMode: houseWholeSign, OrbScale: 0.85},
+		},
+	}
+
+	for _, alg := range builtins {
+		r.Register(alg)
+	}
+	return r
+}
+
+// Register adds an algorithm to the registry.
+func (r *Registry) Register(alg Algorithm) {
+	info := alg.Info()
+	if _, exists := r.items[info.ID]; !exists {
+		r.order = append(r.order, info.ID)
+	}
+	r.items[info.ID] = alg
+}
+
+// Get returns an algorithm by ID.
+func (r *Registry) Get(id string) (Algorithm, bool) {
+	alg, ok := r.items[id]
+	return alg, ok
+}
+
+// List returns metadata for all registered algorithms in registration order.
+func (r *Registry) List() []domain.AlgorithmInfo {
+	out := make([]domain.AlgorithmInfo, 0, len(r.order))
+	for _, id := range r.order {
+		out = append(out, r.items[id].Info())
+	}
+	return out
+}
+
+type houseMode int
+
+const (
+	houseEqual houseMode = iota
+	houseWholeSign
+	housePorphyry
+	housePlacidus
+	houseCosmogram
+)
+
+type aspectSpec struct {
+	Name     string
+	Symbol   string
+	Group    string
+	Angle    float64
+	MaxOrb   float64
+	Harmonic bool
+}
+
+var majorAspects = []aspectSpec{
+	{Name: "Соединение", Symbol: "☌", Group: "Мажорный", Angle: 0, MaxOrb: 7, Harmonic: true},
+	{Name: "Секстиль", Symbol: "⚹", Group: "Мажорный", Angle: 60, MaxOrb: 5, Harmonic: true},
+	{Name: "Квадрат", Symbol: "□", Group: "Мажорный", Angle: 90, MaxOrb: 6, Harmonic: false},
+	{Name: "Тригон", Symbol: "△", Group: "Мажорный", Angle: 120, MaxOrb: 6, Harmonic: true},
+	{Name: "Оппозиция", Symbol: "☍", Group: "Мажорный", Angle: 180, MaxOrb: 7, Harmonic: false},
+}
+
+var avestanExtraAspects = []aspectSpec{
+	{Name: "Нонагон", Symbol: "N", Group: "Кармический", Angle: 40, MaxOrb: 2.0, Harmonic: false},
+	{Name: "Квинтиль", Symbol: "Q", Group: "Творческий", Angle: 72, MaxOrb: 2.0, Harmonic: true},
+	{Name: "Бинонагон", Symbol: "2N", Group: "Кармический", Angle: 80, MaxOrb: 2.0, Harmonic: false},
+	{Name: "Биквинтиль", Symbol: "bQ", Group: "Творческий", Angle: 144, MaxOrb: 2.0, Harmonic: true},
+}
+
+type calcOptions struct {
+	ShiftFn           func(jd float64) float64
+	Heliocentric      bool
+	SolarHouses       bool
+	HouseMode         houseMode
+	Harmonic          float64
+	OrbScale          float64
+	IncludeFictitious bool
+	AvestanAspects    bool
+}
+
+type configurableAlgorithm struct {
+	info    domain.AlgorithmInfo
+	summary string
+	opts    calcOptions
+}
+
+func (a *configurableAlgorithm) Info() domain.AlgorithmInfo {
+	return a.info
+}
+
+func (a *configurableAlgorithm) Calculate(input domain.BirthInput) (domain.ChartResult, error) {
+	return buildChart(input, a.info, a.summary, a.opts)
+}
+
+func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary string, opts calcOptions) (domain.ChartResult, error) {
+	if input.Date.IsZero() {
+		return domain.ChartResult{}, fmt.Errorf("birth date is required")
+	}
+	jd := astro.JulianDay(input.Date)
+
+	var rawLons map[string]float64
+	if opts.Heliocentric {
+		rawLons = astro.ComputeHeliocentricLongitudes(jd)
+	} else {
+		rawLons = astro.ComputeTropicalLongitudes(jd)
+	}
+
+	var shiftDeg float64
+	if opts.ShiftFn != nil {
+		shiftDeg = opts.ShiftFn(jd)
+		summary = fmt.Sprintf("%s (смещение %.2f°).", summary, shiftDeg)
+	}
+
+	transform := func(deg float64) float64 {
+		d := astro.NormalizeDeg(deg - shiftDeg)
+		if opts.Harmonic > 1 {
+			d = astro.NormalizeDeg(d * opts.Harmonic)
+		}
+		return d
+	}
+
+	var asc float64
+	if opts.SolarHouses {
+		asc = transform(rawLons["sun"])
+	} else {
+		asc = transform(astro.Ascendant(jd, input.Latitude, input.Longitude))
+	}
+	ascSign := int(asc / 30.0)
+
+	var cusps [12]float64
+	switch opts.HouseMode {
+	case housePorphyry:
+		mc := transform(astro.MC(jd, input.Longitude))
+		cusps = astro.PorphyryCusps(asc, mc)
+	case housePlacidus:
+		cusps = astro.PlacidusCusps(jd, input.Latitude, input.Longitude)
+		for i := range cusps {
+			cusps[i] = transform(cusps[i])
+		}
+	}
+
+	bodyList := make([]astro.BodySpec, len(astro.Bodies))
+	copy(bodyList, astro.Bodies)
+	if opts.IncludeFictitious {
+		rawLons["lilith"] = astro.MeanLilith(jd)
+		rawLons["selena"] = astro.Selena(jd)
+		rawLons["north_node"] = astro.MeanNorthNode(jd)
+		bodyList = append(bodyList,
+			astro.BodySpec{ID: "lilith", Name: "Лилит", Symbol: "⚸"},
+			astro.BodySpec{ID: "selena", Name: "Селена", Symbol: "⚪"},
+			astro.BodySpec{ID: "north_node", Name: "Сев. Узел", Symbol: "☊"},
+		)
+	}
+
+	positions := make([]domain.PlanetPosition, 0, len(bodyList))
+	for _, body := range bodyList {
+		name := body.Name
+		symbol := body.Symbol
+		if opts.Heliocentric && body.ID == "sun" {
+			name = "Земля"
+			symbol = "⊕"
+		}
+
+		lon := transform(rawLons[body.ID])
+		signIdx := int(lon/30.0) % 12
+		sign := astro.Signs[signIdx]
+
+		var house int
+		switch opts.HouseMode {
+		case houseCosmogram:
+			house = signIdx + 1
+		case houseWholeSign:
+			house = ((signIdx - ascSign + 12) % 12) + 1
+		case housePorphyry, housePlacidus:
+			house = astro.HouseForCusps(lon, cusps)
+		default:
+			house = (int(astro.NormalizeDeg(lon-asc)/30.0) % 12) + 1
+		}
+
+		dignity, score := computeDignity(body.ID, signIdx)
+
+		positions = append(positions, domain.PlanetPosition{
+			ID:           body.ID,
+			Name:         name,
+			Symbol:       symbol,
+			Longitude:    math.Round(lon*100) / 100,
+			SignIndex:    signIdx,
+			SignName:     sign.Name,
+			SignSymbol:   sign.Symbol,
+			DegreeInSign: math.Round(math.Mod(lon, 30.0)*100) / 100,
+			Element:      sign.Element,
+			Modality:     sign.Modality,
+			House:        house,
+			Dignity:      dignity,
+			AfetikaScore: score,
+		})
+	}
+
+	aspectTable := majorAspects
+	if opts.AvestanAspects {
+		aspectTable = append(append([]aspectSpec{}, majorAspects...), avestanExtraAspects...)
+	}
+
+	aspects := computeAspects(positions, aspectTable, opts.OrbScale)
+	elements, modalities := computeBalances(positions)
+	dispositors := computeDispositors(positions)
+
+	return domain.ChartResult{
+		Input:         input,
+		AlgorithmID:   info.ID,
+		AlgorithmName: info.Name,
+		Summary:       summary,
+		Ascendant:     math.Round(asc*100) / 100,
+		Positions:     positions,
+		Aspects:       aspects,
+		Elements:      elements,
+		Modalities:    modalities,
+		Dispositors:   dispositors,
+	}, nil
+}
+
+// signRulerID maps sign index (0=Aries..11=Pisces) to its modern/Russian-school planetary ruler ID.
+var signRulerID = [12]string{
+	"mars",    // Овен
+	"venus",   // Телец
+	"mercury", // Близнецы
+	"moon",    // Рак
+	"sun",     // Лев
+	"mercury", // Дева
+	"venus",   // Весы
+	"pluto",   // Скорпион
+	"jupiter", // Стрелец
+	"saturn",  // Козерог
+	"uranus",  // Водолей
+	"neptune", // Рыбы
+}
+
+var exaltationSign = map[string]int{
+	"sun":     0,  // Овен
+	"moon":    1,  // Телец
+	"jupiter": 3,  // Рак
+	"mercury": 5,  // Дева
+	"saturn":  6,  // Весы
+	"uranus":  7,  // Скорпион
+	"mars":    9,  // Козерог
+	"neptune": 10, // Водолей
+	"venus":   11, // Рыбы
+	"pluto":   4,  // Лев (в русской школе)
+}
+
+func computeDignity(bodyID string, signIdx int) (string, int) {
+	if bodyID == "lilith" || bodyID == "selena" || bodyID == "north_node" {
+		return "Фиктивная", 0
+	}
+	if signRulerID[signIdx] == bodyID {
+		return "Обитель", 5
+	}
+	if signRulerID[(signIdx+6)%12] == bodyID {
+		return "Изгнание", -5
+	}
+	if exSign, ok := exaltationSign[bodyID]; ok {
+		if exSign == signIdx {
+			return "Экзальтация", 4
+		}
+		if (exSign+6)%12 == signIdx {
+			return "Падение", -4
+		}
+	}
+	return "Нейтрально", 0
+}
+
+func computeDispositors(positions []domain.PlanetPosition) []domain.DispositorLink {
+	byID := make(map[string]domain.PlanetPosition, len(positions))
+	rulerOf := make(map[string]string, 10)
+	for _, p := range positions {
+		byID[p.ID] = p
+		if p.ID != "lilith" && p.ID != "selena" && p.ID != "north_node" {
+			rulerOf[p.ID] = signRulerID[p.SignIndex]
+		}
+	}
+
+	// Detect nodes that belong to any cycle (Formula Dushi center)
+	inCenter := make(map[string]bool)
+	for startID := range rulerOf {
+		visited := make(map[string]int)
+		cur := startID
+		step := 1
+		for cur != "" {
+			if visited[cur] > 0 {
+				// Found a cycle; mark all nodes in this cycle
+				if cur == startID {
+					inCenter[startID] = true
+				}
+				break
+			}
+			visited[cur] = step
+			step++
+			cur = rulerOf[cur]
+		}
+	}
+
+	links := make([]domain.DispositorLink, 0, len(rulerOf))
+	for _, p := range positions {
+		rID, ok := rulerOf[p.ID]
+		if !ok {
+			continue
+		}
+		ruler := byID[rID]
+		links = append(links, domain.DispositorLink{
+			Body:        p.Name,
+			Symbol:      p.Symbol,
+			SignName:    p.SignName,
+			Ruler:       ruler.Name,
+			RulerSymbol: ruler.Symbol,
+			InCenter:    inCenter[p.ID],
+		})
+	}
+	return links
+}
+
+func computeAspects(positions []domain.PlanetPosition, specs []aspectSpec, orbScale float64) []domain.Aspect {
+	if orbScale <= 0 {
+		orbScale = 1.0
+	}
+	var aspects []domain.Aspect
+	for i := 0; i < len(positions); i++ {
+		for j := i + 1; j < len(positions); j++ {
+			diff := math.Abs(positions[i].Longitude - positions[j].Longitude)
+			if diff > 180 {
+				diff = 360 - diff
+			}
+			for _, spec := range specs {
+				maxOrb := spec.MaxOrb * orbScale
+				orb := math.Abs(diff - spec.Angle)
+				if orb <= maxOrb {
+					exactness := (1.0 - orb/maxOrb) * 100.0
+					aspects = append(aspects, domain.Aspect{
+						BodyA:     positions[i].Name,
+						BodyB:     positions[j].Name,
+						Name:      spec.Name,
+						Symbol:    spec.Symbol,
+						Group:     spec.Group,
+						Angle:     spec.Angle,
+						Orb:       math.Round(orb*100) / 100,
+						Exactness: math.Round(exactness*10) / 10,
+						Harmonic:  spec.Harmonic,
+					})
+					break
+				}
+			}
+		}
+	}
+	sort.Slice(aspects, func(i, j int) bool {
+		return aspects[i].Orb < aspects[j].Orb
+	})
+	return aspects
+}
+
+func computeBalances(positions []domain.PlanetPosition) ([]domain.BalanceEntry, []domain.BalanceEntry) {
+	total := float64(len(positions))
+	elemOrder := []domain.Element{domain.ElementFire, domain.ElementEarth, domain.ElementAir, domain.ElementWater}
+	modOrder := []domain.Modality{domain.ModalityCardinal, domain.ModalityFixed, domain.ModalityMutable}
+
+	elemCounts := make(map[domain.Element]int, 4)
+	modCounts := make(map[domain.Modality]int, 3)
+	for _, p := range positions {
+		elemCounts[p.Element]++
+		modCounts[p.Modality]++
+	}
+
+	elements := make([]domain.BalanceEntry, 0, len(elemOrder))
+	for _, el := range elemOrder {
+		c := elemCounts[el]
+		elements = append(elements, domain.BalanceEntry{
+			Label:   string(el),
+			Count:   c,
+			Percent: math.Round((float64(c)/total)*1000) / 10,
+		})
+	}
+
+	modalities := make([]domain.BalanceEntry, 0, len(modOrder))
+	for _, mod := range modOrder {
+		c := modCounts[mod]
+		modalities = append(modalities, domain.BalanceEntry{
+			Label:   string(mod),
+			Count:   c,
+			Percent: math.Round((float64(c)/total)*1000) / 10,
+		})
+	}
+	return elements, modalities
+}

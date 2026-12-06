@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+.env1
+client_secret*.json
+data/

@@ -1,0 +1,239 @@
+package store
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"astro-service/internal/domain"
+)
+
+// SavedCalculation stores one generated calculation belonging to a profile.
+type SavedCalculation struct {
+	ID            string             `json:"id"`
+	CreatedAt     time.Time          `json:"created_at"`
+	City          string             `json:"city,omitempty"`
+	AlgorithmID   string             `json:"algorithm_id"`
+	AlgorithmName string             `json:"algorithm_name"`
+	Result        domain.ChartResult `json:"result"`
+}
+
+// Profile represents a user/client profile that owns multiple saved calculations.
+type Profile struct {
+	ID           string             `json:"id"`
+	OwnerEmail   string             `json:"owner_email,omitempty"`
+	Name         string             `json:"name"`
+	CreatedAt    time.Time          `json:"created_at"`
+	Calculations []SavedCalculation `json:"calculations"`
+}
+
+type fileData struct {
+	Profiles []Profile `json:"profiles"`
+}
+
+// Store persists user profiles and their calculations in a JSON file.
+type Store struct {
+	mu       sync.RWMutex
+	filePath string
+	profiles []Profile
+}
+
+// NewStore opens or initializes a Store at filePath.
+func NewStore(filePath string) (*Store, error) {
+	s := &Store{filePath: filePath}
+	if err := s.load(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) load() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	raw, err := os.ReadFile(s.filePath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			s.profiles = nil
+			return nil
+		}
+		return fmt.Errorf("read store: %w", err)
+	}
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		s.profiles = nil
+		return nil
+	}
+	var data fileData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return fmt.Errorf("decode store: %w", err)
+	}
+	s.profiles = data.Profiles
+	return nil
+}
+
+func (s *Store) saveLocked() error {
+	dir := filepath.Dir(s.filePath)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("mkdir %s: %w", dir, err)
+	}
+	payload, err := json.MarshalIndent(fileData{Profiles: s.profiles}, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode store: %w", err)
+	}
+	tmp := s.filePath + ".tmp"
+	if err := os.WriteFile(tmp, payload, 0o600); err != nil {
+		return fmt.Errorf("write tmp store: %w", err)
+	}
+	if err := os.Rename(tmp, s.filePath); err != nil {
+		return fmt.Errorf("rename store: %w", err)
+	}
+	return nil
+}
+
+// CreateProfile creates and persists a new profile.
+func (s *Store) CreateProfile(ownerEmail, name string) (Profile, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Profile{}, errors.New("имя пользователя не может быть пустым")
+	}
+	id, err := newID()
+	if err != nil {
+		return Profile{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	p := Profile{
+		ID:         id,
+		OwnerEmail: strings.ToLower(strings.TrimSpace(ownerEmail)),
+		Name:       name,
+		CreatedAt:  time.Now().UTC(),
+	}
+	s.profiles = append(s.profiles, p)
+	if err := s.saveLocked(); err != nil {
+		return Profile{}, err
+	}
+	return p, nil
+}
+
+// ListProfiles returns profiles visible to ownerEmail (all if ownerEmail is empty).
+func (s *Store) ListProfiles(ownerEmail string) []Profile {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	var out []Profile
+	for _, p := range s.profiles {
+		if owner != "" && p.OwnerEmail != "" && p.OwnerEmail != owner {
+			continue
+		}
+		cp := p
+		cp.Calculations = append([]SavedCalculation(nil), p.Calculations...)
+		out = append(out, cp)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].CreatedAt.After(out[j].CreatedAt)
+	})
+	return out
+}
+
+// GetProfile returns a single profile by ID if accessible to ownerEmail.
+func (s *Store) GetProfile(ownerEmail, profileID string) (Profile, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for _, p := range s.profiles {
+		if p.ID != profileID {
+			continue
+		}
+		if owner != "" && p.OwnerEmail != "" && p.OwnerEmail != owner {
+			return Profile{}, false
+		}
+		cp := p
+		cp.Calculations = append([]SavedCalculation(nil), p.Calculations...)
+		// Most recent calculations first
+		sort.Slice(cp.Calculations, func(i, j int) bool {
+			return cp.Calculations[i].CreatedAt.After(cp.Calculations[j].CreatedAt)
+		})
+		return cp, true
+	}
+	return Profile{}, false
+}
+
+// AddCalculation appends a calculation result to the given profile and persists it.
+func (s *Store) AddCalculation(ownerEmail, profileID, city string, res domain.ChartResult) (SavedCalculation, error) {
+	id, err := newID()
+	if err != nil {
+		return SavedCalculation{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return SavedCalculation{}, errors.New("доступ к профилю запрещён")
+		}
+		calc := SavedCalculation{
+			ID:            id,
+			CreatedAt:     time.Now().UTC(),
+			City:          strings.TrimSpace(city),
+			AlgorithmID:   res.AlgorithmID,
+			AlgorithmName: res.AlgorithmName,
+			Result:        res,
+		}
+		s.profiles[i].Calculations = append(s.profiles[i].Calculations, calc)
+		if err := s.saveLocked(); err != nil {
+			return SavedCalculation{}, err
+		}
+		return calc, nil
+	}
+	return SavedCalculation{}, fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// DeleteCalculation removes a saved calculation from a profile.
+func (s *Store) DeleteCalculation(ownerEmail, profileID, calcID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return errors.New("доступ к профилю запрещён")
+		}
+		calcs := s.profiles[i].Calculations
+		for j, c := range calcs {
+			if c.ID == calcID {
+				s.profiles[i].Calculations = append(calcs[:j], calcs[j+1:]...)
+				return s.saveLocked()
+			}
+		}
+		return fmt.Errorf("расчёт %s не найден", calcID)
+	}
+	return fmt.Errorf("профиль %s не найден", profileID)
+}
+
+func newID() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}

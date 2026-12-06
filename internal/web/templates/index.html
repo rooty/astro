@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Astro Service — Генератор астрологических графиков и таблиц</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    input[type="text"], input[type="date"], input[type="time"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .check-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.9rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 18px;
+    }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #020617;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.primary:hover {
+      opacity: 0.92;
+    }
+    .algo-desc {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+    }
+    .error-box {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid var(--danger);
+      color: #fecaca;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    .notice-box {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid #22c55e;
+      color: #bbf7d0;
+      padding: 10px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+    .profile-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      justify-content: space-between;
+    }
+    .profile-create {
+      display: flex;
+      gap: 8px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .result-block {
+      margin-bottom: 32px;
+    }
+    .result-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .result-header h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .card-head h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .export-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .export-link:hover {
+      background: var(--surface-2);
+    }
+    .astro-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--surface-2);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .harmonic-yes { color: #38bdf8; }
+    .harmonic-no { color: #f87171; }
+    .city-wrap {
+      position: relative;
+    }
+    .city-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 4px;
+      max-height: 240px;
+      overflow-y: auto;
+      display: none;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+    .city-dropdown.open {
+      display: block;
+    }
+    .city-option {
+      padding: 8px 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+    }
+    .city-option:last-child {
+      border-bottom: none;
+    }
+    .city-option:hover {
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .city-coords {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
+      <div>
+        <h1>Астрологический генератор графиков и таблиц</h1>
+        <p>Расчёт на Go: выберите одну или несколько дат рождения, алгоритм построения и нужные представления.</p>
+      </div>
+      {{if .User}}
+        <div style="display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem;">
+          <span>{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</span>
+          <a class="export-link" href="/auth/logout">Выйти</a>
+        </div>
+      {{end}}
+    </header>
+
+    {{if .Error}}
+      <div class="error-box">{{.Error}}</div>
+    {{end}}
+    {{if .SavedNotice}}
+      <div class="notice-box">{{.SavedNotice}}</div>
+    {{end}}
+
+    <div class="panel profile-bar">
+      <form class="profile-create" method="POST" action="/profiles">
+        <div>
+          <label for="new-profile-name">Новый пользователь (профиль)</label>
+          <input id="new-profile-name" name="name" type="text" placeholder="Например: Иван" required style="min-width: 220px;" />
+        </div>
+        <button class="btn-secondary" type="submit">+ Создать пользователя</button>
+      </form>
+      {{if .Profiles}}
+        <div style="color: var(--muted); font-size: 0.86rem;">
+          Всего пользователей: <strong style="color: var(--text);">{{len .Profiles}}</strong>
+        </div>
+      {{end}}
+    </div>
+
+    <form class="panel" method="GET" action="/">
+      <div class="grid-form">
+        <div>
+          <label for="profile_id">Пользователь (сохранять расчёты)</label>
+          <select id="profile_id" name="profile_id" onchange="if(this.value){ window.location='/?profile_id='+encodeURIComponent(this.value); }">
+            <option value="">— Без сохранения —</option>
+            {{range .Profiles}}
+              <option value="{{.ID}}" {{if eq $.Form.ProfileID .ID}}selected{{end}}>{{.Name}} ({{len .Calculations}})</option>
+            {{end}}
+          </select>
+        </div>
+        <div style="grid-column: span 2;">
+          <label for="dates">Даты рождения (по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
+          <textarea id="dates" name="dates" placeholder="1992-07-14 09:30&#10;1988-11-03 18:15">{{.Form.DatesRaw}}</textarea>
+        </div>
+        <div>
+          <label for="algo">Алгоритм построения</label>
+          <select id="algo" name="algo">
+            {{range .Algorithms}}
+              <option value="{{.ID}}" {{if eq $.Form.Algo .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="city-wrap">
+          <label for="city">Город (поиск координат)</label>
+          <input id="city" name="city" type="text" autocomplete="off" placeholder="Начните вводить город..." value="{{.Form.City}}" />
+          <div id="city-dropdown" class="city-dropdown"></div>
+        </div>
+        <div>
+          <label for="lat">Широта (°)</label>
+          <input id="lat" name="lat" type="number" step="0.0001" value="{{.Form.Lat}}" />
+        </div>
+        <div>
+          <label for="lon">Долгота (°)</label>
+          <input id="lon" name="lon" type="number" step="0.0001" value="{{.Form.Lon}}" />
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check-item"><input type="checkbox" name="reports" value="wheel" {{if .Form.ShowWheel}}checked{{end}} /> График: Натальное колесо (SVG)</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="balance" {{if .Form.ShowBalance}}checked{{end}} /> График: Баланс стихий и модальностей (SVG)</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="positions" {{if .Form.ShowPositions}}checked{{end}} /> Таблица: Положения и афетика</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="aspects" {{if .Form.ShowAspects}}checked{{end}} /> Таблица: Аспекты</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="dispositors" {{if .Form.ShowDispositors}}checked{{end}} /> Таблица: Формула души (диспозиторы)</label>
+      </div>
+
+      {{if .SelectedAlgoDesc}}
+        <div class="algo-desc">{{.SelectedAlgoDesc}}</div>
+      {{end}}
+
+      <div class="actions">
+        <button class="primary" type="submit">{{if .Form.ProfileID}}Построить и сохранить{{else}}Построить{{end}}</button>
+      </div>
+    </form>
+
+    {{if .ActiveProfile}}
+      <div class="panel">
+        <div class="card-head">
+          <h3>Сохранённые расчёты: {{.ActiveProfile.Name}} ({{len .ActiveProfile.Calculations}})</h3>
+        </div>
+        {{if .ActiveProfile.Calculations}}
+          <table>
+            <thead>
+              <tr>
+                <th>Дата рождения</th>
+                <th>Город</th>
+                <th>Алгоритм</th>
+                <th>Создан</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .ActiveProfile.Calculations}}
+                <tr>
+                  <td>{{.Result.Input.Date.Format "2006-01-02 15:04"}}</td>
+                  <td>{{if .City}}{{.City}}{{else}}—{{end}}</td>
+                  <td>{{.AlgorithmName}}</td>
+                  <td style="color: var(--muted);">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+                  <td style="display: flex; gap: 8px; align-items: center;">
+                    <a class="export-link" href="/?profile_id={{$.ActiveProfile.ID}}&calc_id={{.ID}}">Открыть</a>
+                    <form method="POST" action="/calculations/delete" style="margin: 0;">
+                      <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                      <input type="hidden" name="calc_id" value="{{.ID}}" />
+                      <button class="btn-danger" type="submit">Удалить</button>
+                    </form>
+                  </td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        {{else}}
+          <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">У этого пользователя пока нет сохранённых расчётов. Заполните форму выше и нажмите «Построить и сохранить».</p>
+        {{end}}
+      </div>
+    {{end}}
+
+    {{range .Results}}
+      <section class="result-block">
+        <div class="result-header">
+          <div>
+            <h2>Дата: {{.DateFormatted}}</h2>
+            <span style="color: var(--muted); font-size: 0.88rem;">{{.Chart.Summary}}</span>
+          </div>
+          <span class="badge">{{.Chart.AlgorithmName}}</span>
+        </div>
+
+        {{if or $.Form.ShowWheel $.Form.ShowBalance}}
+          <div class="charts-grid">
+            {{if $.Form.ShowWheel}}
+              <div class="card">
+                <div class="card-head">
+                  <h3>Натальное колесо</h3>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
+                </div>
+                {{.WheelSVG}}
+              </div>
+            {{end}}
+            {{if $.Form.ShowBalance}}
+              <div class="card">
+                <div class="card-head">
+                  <h3>Баланс стихий и модальностей</h3>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
+                </div>
+                {{.BalanceSVG}}
+              </div>
+            {{end}}
+          </div>
+        {{end}}
+
+        {{if or $.Form.ShowPositions $.Form.ShowAspects $.Form.ShowDispositors}}
+          <div class="tables-grid">
+            {{if $.Form.ShowPositions}}
+              <div class="card">
+                <div class="card-head">
+                  <h3>Положения и афетика</h3>
+                  <a class="export-link" href="/export/csv?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=positions">Скачать CSV</a>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Тело</th>
+                      <th>Знак</th>
+                      <th>Градус</th>
+                      <th>Дом</th>
+                      <th>Афетика</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{range .Chart.Positions}}
+                      <tr>
+                        <td>{{.Symbol}} {{.Name}}</td>
+                        <td>{{.SignSymbol}} {{.SignName}}</td>
+                        <td>{{printf "%.2f" .DegreeInSign}}°</td>
+                        <td>{{.House}}</td>
+                        <td>{{.Dignity}} ({{if gt .AfetikaScore 0}}+{{end}}{{.AfetikaScore}})</td>
+                      </tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            {{end}}
+
+            {{if $.Form.ShowAspects}}
+              <div class="card">
+                <div class="card-head">
+                  <h3>Аспекты ({{len .Chart.Aspects}})</h3>
+                  <a class="export-link" href="/export/csv?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=aspects">Скачать CSV</a>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Связь</th>
+                      <th>Аспект</th>
+                      <th>Группа</th>
+                      <th>Орбис</th>
+                      <th>Точность</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{range .Chart.Aspects}}
+                      <tr>
+                        <td>{{.BodyA}} — {{.BodyB}}</td>
+                        <td class="{{if .Harmonic}}harmonic-yes{{else}}harmonic-no{{end}}">{{.Symbol}} {{.Name}} ({{printf "%.0f" .Angle}}°)</td>
+                        <td>{{.Group}}</td>
+                        <td>{{printf "%.2f" .Orb}}°</td>
+                        <td>{{printf "%.1f" .Exactness}}%</td>
+                      </tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            {{end}}
+
+            {{if $.Form.ShowDispositors}}
+              <div class="card">
+                <div class="card-head">
+                  <h3>Формула души (цепочка диспозиторов)</h3>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Планета</th>
+                      <th>Знак</th>
+                      <th>Управитель (диспозитор)</th>
+                      <th>Роль</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{range .Chart.Dispositors}}
+                      <tr>
+                        <td>{{.Symbol}} {{.Body}}</td>
+                        <td>{{.SignName}}</td>
+                        <td>{{.RulerSymbol}} {{.Ruler}}</td>
+                        <td>{{if .InCenter}}<span class="badge">В центре</span>{{else}}Орбита{{end}}</td>
+                      </tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            {{end}}
+          </div>
+        {{end}}
+      </section>
+    {{end}}
+  </div>
+  <script>
+    (function () {
+      const cityInput = document.getElementById('city');
+      const dropdown = document.getElementById('city-dropdown');
+      const latInput = document.getElementById('lat');
+      const lonInput = document.getElementById('lon');
+      if (!cityInput || !dropdown) return;
+
+      let timer = null;
+      async function fetchCities(query) {
+        try {
+          const resp = await fetch('/api/cities?q=' + encodeURIComponent(query));
+          if (!resp.ok) return;
+          const items = await resp.json();
+          dropdown.innerHTML = '';
+          if (!items || items.length === 0) {
+            dropdown.classList.remove('open');
+            return;
+          }
+          items.forEach(function (c) {
+            const div = document.createElement('div');
+            div.className = 'city-option';
+            const left = document.createElement('span');
+            left.textContent = c.name + ' (' + c.country + ')';
+            const right = document.createElement('span');
+            right.className = 'city-coords';
+            right.textContent = c.lat.toFixed(4) + ', ' + c.lon.toFixed(4);
+            div.appendChild(left);
+            div.appendChild(right);
+            div.addEventListener('mousedown', function (e) {
+              e.preventDefault();
+              cityInput.value = c.name;
+              latInput.value = c.lat;
+              lonInput.value = c.lon;
+              dropdown.classList.remove('open');
+            });
+            dropdown.appendChild(div);
+          });
+          dropdown.classList.add('open');
+        } catch (err) {
+          dropdown.classList.remove('open');
+        }
+      }
+
+      cityInput.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          fetchCities(cityInput.value);
+        }, 120);
+      });
+
+      cityInput.addEventListener('focus', function () {
+        fetchCities(cityInput.value);
+      });
+
+      document.addEventListener('click', function (e) {
+        if (!cityInput.contains(e.target) && !dropdown.contains(e.target)) {
+          dropdown.classList.remove('open');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

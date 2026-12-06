@@ -1,0 +1,216 @@
+package render
+
+import (
+	"fmt"
+	"html"
+	"math"
+	"strings"
+
+	"astro-service/internal/astro"
+	"astro-service/internal/domain"
+)
+
+const deg2rad = math.Pi / 180.0
+
+func polar(cx, cy, r, angleDeg float64) (float64, float64) {
+	// Place 0 deg (Aries) on the left (180 deg SVG) and go counter-clockwise,
+	// or standard astrological orientation relative to Ascendant.
+	rad := (180.0 - angleDeg) * deg2rad
+	return cx + r*math.Cos(rad), cy + r*math.Sin(rad)
+}
+
+// RenderWheelSVG renders an astrological natal/harmonic wheel as a self-contained SVG.
+func RenderWheelSVG(res domain.ChartResult) string {
+	const size = 560.0
+	const cx, cy = 280.0, 280.0
+	const outerR = 250.0
+	const signInnerR = 205.0
+	const planetR = 175.0
+	const innerR = 135.0
+
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" class="astro-svg wheel-svg">`, size, size))
+	b.WriteString(`<rect width="100%" height="100%" fill="#0f172a" rx="16"/>`)
+
+	// Zodiac sectors
+	elemColors := map[domain.Element]string{
+		domain.ElementFire:  "#7f1d1d",
+		domain.ElementEarth: "#14532d",
+		domain.ElementAir:   "#1e3a8a",
+		domain.ElementWater: "#312e81",
+	}
+
+	for i := 0; i < 12; i++ {
+		startDeg := float64(i * 30)
+		endDeg := startDeg + 30.0
+		x1, y1 := polar(cx, cy, outerR, startDeg)
+		x2, y2 := polar(cx, cy, outerR, endDeg)
+		x3, y3 := polar(cx, cy, signInnerR, endDeg)
+		x4, y4 := polar(cx, cy, signInnerR, startDeg)
+
+		sign := astro.Signs[i]
+		fill := elemColors[sign.Element]
+		b.WriteString(fmt.Sprintf(
+			`<path d="M %.2f %.2f A %.0f %.0f 0 0 0 %.2f %.2f L %.2f %.2f A %.0f %.0f 0 0 1 %.2f %.2f Z" fill="%s" fill-opacity="0.45" stroke="#334155" stroke-width="1"/>`,
+			x1, y1, outerR, outerR, x2, y2, x3, y3, signInnerR, signInnerR, x4, y4, fill,
+		))
+
+		midDeg := startDeg + 15.0
+		sx, sy := polar(cx, cy, (outerR+signInnerR)/2.0, midDeg)
+		b.WriteString(fmt.Sprintf(
+			`<text x="%.2f" y="%.2f" fill="#e2e8f0" font-size="16" text-anchor="middle" dominant-baseline="central">%s</text>`,
+			sx, sy, html.EscapeString(sign.Symbol),
+		))
+	}
+
+	// Inner circle & house/aspect ring
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="#0b1220" stroke="#334155" stroke-width="1.5"/>`, cx, cy, signInnerR))
+	b.WriteString(fmt.Sprintf(`<circle cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="#1e293b" stroke-width="1"/>`, cx, cy, innerR))
+
+	// Lookup map for planet coordinates
+	posMap := make(map[string]domain.PlanetPosition, len(res.Positions))
+	for _, p := range res.Positions {
+		posMap[p.Name] = p
+	}
+
+	// Aspect lines inside innerR
+	for _, asp := range res.Aspects {
+		pa, okA := posMap[asp.BodyA]
+		pb, okB := posMap[asp.BodyB]
+		if !okA || !okB {
+			continue
+		}
+		x1, y1 := polar(cx, cy, innerR, pa.Longitude)
+		x2, y2 := polar(cx, cy, innerR, pb.Longitude)
+		color := "#38bdf8"
+		dash := ""
+		switch asp.Group {
+		case "Творческий":
+			color = "#34d399"
+			dash = ` stroke-dasharray="2 2"`
+		case "Кармический":
+			color = "#c084fc"
+			dash = ` stroke-dasharray="5 2"`
+		default:
+			if !asp.Harmonic {
+				color = "#f87171"
+				dash = ` stroke-dasharray="4 3"`
+			}
+		}
+		opacity := 0.35 + 0.55*(asp.Exactness/100.0)
+		b.WriteString(fmt.Sprintf(
+			`<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="%s" stroke-width="1.4" stroke-opacity="%.2f"%s><title>%s %s %s (орбис %.2f°)</title></line>`,
+			x1, y1, x2, y2, color, opacity, dash,
+			html.EscapeString(asp.BodyA), html.EscapeString(asp.Symbol), html.EscapeString(asp.BodyB), asp.Orb,
+		))
+	}
+
+	// Planets with simple angular collision stagger
+	for idx, p := range res.Positions {
+		rOffset := planetR
+		for prev := 0; prev < idx; prev++ {
+			diff := math.Abs(p.Longitude - res.Positions[prev].Longitude)
+			if diff > 180 {
+				diff = 360 - diff
+			}
+			if diff < 12 {
+				rOffset -= 20
+				break
+			}
+		}
+
+		// Tick on innerR
+		tx1, ty1 := polar(cx, cy, signInnerR, p.Longitude)
+		tx2, ty2 := polar(cx, cy, signInnerR-8, p.Longitude)
+		b.WriteString(fmt.Sprintf(`<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#94a3b8" stroke-width="1"/>`, tx1, ty1, tx2, ty2))
+
+		px, py := polar(cx, cy, rOffset, p.Longitude)
+		b.WriteString(fmt.Sprintf(
+			`<circle cx="%.2f" cy="%.2f" r="13" fill="#1e293b" stroke="#60a5fa" stroke-width="1.2"/>`,
+			px, py,
+		))
+		b.WriteString(fmt.Sprintf(
+			`<text x="%.2f" y="%.2f" fill="#f8fafc" font-size="13" text-anchor="middle" dominant-baseline="central"><title>%s: %.1f° %s</title>%s</text>`,
+			px, py, html.EscapeString(p.Name), p.DegreeInSign, html.EscapeString(p.SignName), html.EscapeString(p.Symbol),
+		))
+	}
+
+	// Center label
+	dateStr := res.Input.Date.Format("2006-01-02")
+	b.WriteString(fmt.Sprintf(
+		`<text x="%.0f" y="%.0f" fill="#94a3b8" font-size="11" text-anchor="middle">%s</text>`,
+		cx, cy-6, html.EscapeString(dateStr),
+	))
+	b.WriteString(fmt.Sprintf(
+		`<text x="%.0f" y="%.0f" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">%s</text>`,
+		cx, cy+10, html.EscapeString(res.AlgorithmID),
+	))
+
+	b.WriteString(`</svg>`)
+	return b.String()
+}
+
+// RenderBalanceSVG renders an SVG bar chart of Elements and Modalities.
+func RenderBalanceSVG(res domain.ChartResult) string {
+	const width = 560.0
+	const height = 340.0
+	const barMaxW = 280.0
+	const startX = 155.0
+
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" class="astro-svg balance-svg">`, width, height))
+	b.WriteString(`<rect width="100%" height="100%" fill="#0f172a" rx="16"/>`)
+
+	b.WriteString(`<text x="24" y="34" fill="#f8fafc" font-size="15" font-weight="600">Баланс стихий</text>`)
+	elemColors := map[string]string{
+		"Огонь":  "#ef4444",
+		"Земля":  "#22c55e",
+		"Воздух": "#38bdf8",
+		"Вода":   "#818cf8",
+	}
+
+	y := 54.0
+	for _, entry := range res.Elements {
+		w := (entry.Percent / 100.0) * barMaxW
+		if w < 4 && entry.Count > 0 {
+			w = 4
+		}
+		color := elemColors[entry.Label]
+		if color == "" {
+			color = "#60a5fa"
+		}
+		b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#cbd5e1" font-size="13">%s</text>`, y+15, html.EscapeString(entry.Label)))
+		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.0f" height="18" rx="4" fill="#1e293b"/>`, startX, y, barMaxW))
+		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.1f" height="18" rx="4" fill="%s"/>`, startX, y, w, color))
+		b.WriteString(fmt.Sprintf(`<text x="%.0f" y="%.0f" fill="#e2e8f0" font-size="12">%d (%.1f%%)</text>`, startX+barMaxW+14, y+14, entry.Count, entry.Percent))
+		y += 30
+	}
+
+	y += 22
+	b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#f8fafc" font-size="15" font-weight="600">Баланс модальностей</text>`, y))
+	y += 18
+	modColors := map[string]string{
+		"Кардинальный":  "#f59e0b",
+		"Фиксированный": "#10b981",
+		"Мутабельный":   "#a855f7",
+	}
+
+	for _, entry := range res.Modalities {
+		w := (entry.Percent / 100.0) * barMaxW
+		if w < 4 && entry.Count > 0 {
+			w = 4
+		}
+		color := modColors[entry.Label]
+		if color == "" {
+			color = "#60a5fa"
+		}
+		b.WriteString(fmt.Sprintf(`<text x="24" y="%.0f" fill="#cbd5e1" font-size="13">%s</text>`, y+15, html.EscapeString(entry.Label)))
+		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.0f" height="18" rx="4" fill="#1e293b"/>`, startX, y, barMaxW))
+		b.WriteString(fmt.Sprintf(`<rect x="%.0f" y="%.0f" width="%.1f" height="18" rx="4" fill="%s"/>`, startX, y, w, color))
+		b.WriteString(fmt.Sprintf(`<text x="%.0f" y="%.0f" fill="#e2e8f0" font-size="12">%d (%.1f%%)</text>`, startX+barMaxW+14, y+14, entry.Count, entry.Percent))
+		y += 30
+	}
+
+	b.WriteString(`</svg>`)
+	return b.String()
+}

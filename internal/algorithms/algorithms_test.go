@@ -1,0 +1,109 @@
+package algorithms
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"astro-service/internal/astro"
+	"astro-service/internal/domain"
+)
+
+func TestJulianDayJ2000(t *testing.T) {
+	j2000 := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)
+	jd := astro.JulianDay(j2000)
+	if math.Abs(jd-2451545.0) > 1e-6 {
+		t.Fatalf("expected JD 2451545.0, got %f", jd)
+	}
+}
+
+func TestRegistryAndAlgorithms(t *testing.T) {
+	reg := NewRegistry()
+	list := reg.List()
+	if len(list) != 18 {
+		t.Fatalf("expected 18 algorithms, got %d", len(list))
+	}
+
+	input := domain.BirthInput{
+		Date:      time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC),
+		HasTime:   true,
+		Latitude:  55.7558,
+		Longitude: 37.6173,
+	}
+
+	resMap := make(map[string]domain.ChartResult)
+	for _, info := range list {
+		alg, ok := reg.Get(info.ID)
+		if !ok {
+			t.Fatalf("algorithm %s not found", info.ID)
+		}
+		res, err := alg.Calculate(input)
+		if err != nil {
+			t.Fatalf("algorithm %s failed: %v", info.ID, err)
+		}
+		if info.ID == "avestan_globa" {
+			if len(res.Positions) != 13 {
+				t.Fatalf("expected 13 positions for avestan_globa, got %d", len(res.Positions))
+			}
+		} else if len(res.Positions) != 10 {
+			t.Fatalf("expected 10 positions for %s, got %d", info.ID, len(res.Positions))
+		}
+		if len(res.Dispositors) != 10 {
+			t.Fatalf("expected 10 dispositor links for %s, got %d", info.ID, len(res.Dispositors))
+		}
+		if len(res.Elements) != 4 || len(res.Modalities) != 3 {
+			t.Fatalf("unexpected balance counts for %s", info.ID)
+		}
+		resMap[info.ID] = res
+	}
+
+	// Verify Tropical vs Sidereal Sun longitude differs by ~Lahiri ayanamsha (~23.7 deg in 1992)
+	tropSun := resMap["tropical_equal"].Positions[0].Longitude
+	sidSun := resMap["sidereal_lahiri"].Positions[0].Longitude
+	diff := astro.NormalizeDeg(tropSun - sidSun)
+	if diff < 23.0 || diff > 25.0 {
+		t.Fatalf("expected tropical-sidereal Sun difference ~23.7 deg, got %f", diff)
+	}
+
+	// Verify Harmonic 5th Sun longitude equals 5 * tropical Sun mod 360
+	harmSun := resMap["harmonic_5"].Positions[0].Longitude
+	expectedHarm := astro.NormalizeDeg(tropSun * 5.0)
+	if math.Abs(harmSun-expectedHarm) > 0.1 {
+		t.Fatalf("expected harmonic Sun ~%f, got %f", expectedHarm, harmSun)
+	}
+
+	// Verify Solar chart puts Sun in House 1
+	if resMap["tropical_solar"].Positions[0].House != 1 {
+		t.Fatalf("expected Sun in House 1 for tropical_solar, got %d", resMap["tropical_solar"].Positions[0].House)
+	}
+
+	// Verify Heliocentric labels Sun slot as Земля opposite the tropical Sun (~180 deg)
+	helioEarth := resMap["heliocentric"].Positions[0]
+	if helioEarth.Name != "Земля" {
+		t.Fatalf("expected Земля in heliocentric, got %s", helioEarth.Name)
+	}
+	helioDiff := math.Abs(astro.NormalizeDeg(helioEarth.Longitude-tropSun) - 180.0)
+	if helioDiff > 0.2 {
+		t.Fatalf("expected heliocentric Earth ~180 deg from tropical Sun, diff=%f", helioDiff)
+	}
+
+	// Verify Formula Dushi has at least one planet in the center
+	hasCenter := false
+	for _, d := range resMap["formula_dushi"].Dispositors {
+		if d.InCenter {
+			hasCenter = true
+			break
+		}
+	}
+	if !hasCenter {
+		t.Fatal("expected at least one planet in center for formula_dushi")
+	}
+}
+
+func TestZeroDateError(t *testing.T) {
+	reg := NewRegistry()
+	alg, _ := reg.Get("tropical_equal")
+	if _, err := alg.Calculate(domain.BirthInput{}); err == nil {
+		t.Fatal("expected error on zero birth date")
+	}
+}
