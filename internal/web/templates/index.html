@@ -325,70 +325,129 @@
     {{end}}
 
     <div class="panel profile-bar">
+      <div>
+        <label for="profile_id_nav">Активный пользователь (профиль)</label>
+        <select id="profile_id_nav" onchange="window.location = this.value ? '/?profile_id=' + encodeURIComponent(this.value) : '/';" style="min-width: 240px;">
+          <option value="">— Разовый расчёт (без профиля) —</option>
+          {{range .Profiles}}
+            <option value="{{.ID}}" {{if eq $.Form.ProfileID .ID}}selected{{end}}>{{.Name}} ({{len .Calculations}})</option>
+          {{end}}
+        </select>
+      </div>
       <form class="profile-create" method="POST" action="/profiles">
         <div>
           <label for="new-profile-name">Новый пользователь (профиль)</label>
-          <input id="new-profile-name" name="name" type="text" placeholder="Например: Иван" required style="min-width: 220px;" />
+          <input id="new-profile-name" name="name" type="text" placeholder="Например: Виталий" required style="min-width: 220px;" />
         </div>
         <button class="btn-secondary" type="submit">+ Создать пользователя</button>
       </form>
-      {{if .Profiles}}
-        <div style="color: var(--muted); font-size: 0.86rem;">
-          Всего пользователей: <strong style="color: var(--text);">{{len .Profiles}}</strong>
-        </div>
-      {{end}}
     </div>
 
-    <form class="panel" method="GET" action="/">
-      <div class="grid-form">
-        <div>
-          <label for="profile_id">Пользователь (сохранять расчёты)</label>
-          <select id="profile_id" name="profile_id" onchange="if(this.value){ window.location='/?profile_id='+encodeURIComponent(this.value); }">
-            <option value="">— Без сохранения —</option>
-            {{range .Profiles}}
-              <option value="{{.ID}}" {{if eq $.Form.ProfileID .ID}}selected{{end}}>{{.Name}} ({{len .Calculations}})</option>
-            {{end}}
-          </select>
+    {{if .ActiveProfile}}
+      <form class="panel" method="POST" action="/profiles/base">
+        <input type="hidden" name="profile_id" value="{{.ActiveProfile.ID}}" />
+        <div class="card-head" style="margin-bottom: 14px;">
+          <h3>База пользователя: {{.ActiveProfile.Name}}</h3>
+          <span class="badge">{{if .ActiveProfile.Base.DatesRaw}}База заполнена{{else}}Заполните данные рождения{{end}}</span>
         </div>
-        <div style="grid-column: span 2;">
-          <label for="dates">Даты рождения (местное время — по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
-          <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
-            <input id="pick-date" type="date" style="width: auto; flex: 1; min-width: 140px;" />
-            <input id="pick-time" type="time" value="12:00" style="width: auto; min-width: 110px;" />
-            <button id="add-date-btn" class="btn-secondary" type="button">+ Добавить дату</button>
+        <div class="grid-form">
+          <div style="grid-column: span 2;">
+            <label for="dates">Даты рождения (местное время — по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
+              <input id="pick-date" type="date" style="width: auto; flex: 1; min-width: 140px;" />
+              <input id="pick-time" type="time" value="12:00" style="width: auto; min-width: 110px;" />
+              <button id="add-date-btn" class="btn-secondary" type="button">+ Добавить дату</button>
+            </div>
+            <textarea id="dates" name="dates" placeholder="1992-07-14 09:30">{{.Form.DatesRaw}}</textarea>
           </div>
-          <textarea id="dates" name="dates" placeholder="1992-07-14 09:30&#10;1988-11-03 18:15">{{.Form.DatesRaw}}</textarea>
+          <div class="city-wrap">
+            <label for="city">Город (поиск координат и пояса)</label>
+            <input id="city" name="city" type="text" autocomplete="off" placeholder="Начните вводить город..." value="{{.Form.City}}" />
+            <div id="city-dropdown" class="city-dropdown"></div>
+          </div>
+          <div>
+            <label for="tz">Часовой пояс (местное время)</label>
+            <select id="tz" name="tz">
+              {{range .Timezones}}
+                <option value="{{.ID}}" {{if eq $.Form.Timezone .ID}}selected{{end}}>{{.Label}}</option>
+              {{end}}
+            </select>
+          </div>
+          <div>
+            <label for="lat">Широта (°)</label>
+            <input id="lat" name="lat" type="number" step="0.0001" value="{{.Form.Lat}}" />
+          </div>
+          <div>
+            <label for="lon">Долгота (°)</label>
+            <input id="lon" name="lon" type="number" step="0.0001" value="{{.Form.Lon}}" />
+          </div>
         </div>
-        <div>
-          <label for="algo">Алгоритм построения</label>
-          <select id="algo" name="algo">
-            {{range .Algorithms}}
-              <option value="{{.ID}}" {{if eq $.Form.Algo .ID}}selected{{end}}>{{.Name}}</option>
-            {{end}}
-          </select>
+        <div class="actions">
+          <button class="btn-secondary" type="submit">Сохранить базу пользователя</button>
         </div>
-        <div class="city-wrap">
-          <label for="city">Город (поиск координат и пояса)</label>
-          <input id="city" name="city" type="text" autocomplete="off" placeholder="Начните вводить город..." value="{{.Form.City}}" />
-          <div id="city-dropdown" class="city-dropdown"></div>
+      </form>
+    {{end}}
+
+    <form class="panel" method="GET" action="/">
+      {{if .ActiveProfile}}
+        <input type="hidden" name="profile_id" value="{{.ActiveProfile.ID}}" />
+        <input type="hidden" name="run" value="1" />
+        <div class="card-head" style="margin-bottom: 14px;">
+          <h3>Построение по базе пользователя «{{.ActiveProfile.Name}}»</h3>
+          <span style="color: var(--muted); font-size: 0.85rem;">{{.Form.City}} ({{.Form.Timezone}})</span>
         </div>
-        <div>
-          <label for="tz">Часовой пояс (местное время)</label>
-          <select id="tz" name="tz">
-            {{range .Timezones}}
-              <option value="{{.ID}}" {{if eq $.Form.Timezone .ID}}selected{{end}}>{{.Label}}</option>
-            {{end}}
-          </select>
+        <div class="grid-form">
+          <div>
+            <label for="algo">Алгоритм построения</label>
+            <select id="algo" name="algo">
+              {{range .Algorithms}}
+                <option value="{{.ID}}" {{if eq $.Form.Algo .ID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </div>
         </div>
-        <div>
-          <label for="lat">Широта (°)</label>
-          <input id="lat" name="lat" type="number" step="0.0001" value="{{.Form.Lat}}" />
+      {{else}}
+        <div class="grid-form">
+          <div style="grid-column: span 2;">
+            <label for="dates">Даты рождения (местное время — по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
+              <input id="pick-date" type="date" style="width: auto; flex: 1; min-width: 140px;" />
+              <input id="pick-time" type="time" value="12:00" style="width: auto; min-width: 110px;" />
+              <button id="add-date-btn" class="btn-secondary" type="button">+ Добавить дату</button>
+            </div>
+            <textarea id="dates" name="dates" placeholder="1992-07-14 09:30&#10;1988-11-03 18:15">{{.Form.DatesRaw}}</textarea>
+          </div>
+          <div>
+            <label for="algo">Алгоритм построения</label>
+            <select id="algo" name="algo">
+              {{range .Algorithms}}
+                <option value="{{.ID}}" {{if eq $.Form.Algo .ID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </div>
+          <div class="city-wrap">
+            <label for="city">Город (поиск координат и пояса)</label>
+            <input id="city" name="city" type="text" autocomplete="off" placeholder="Начните вводить город..." value="{{.Form.City}}" />
+            <div id="city-dropdown" class="city-dropdown"></div>
+          </div>
+          <div>
+            <label for="tz">Часовой пояс (местное время)</label>
+            <select id="tz" name="tz">
+              {{range .Timezones}}
+                <option value="{{.ID}}" {{if eq $.Form.Timezone .ID}}selected{{end}}>{{.Label}}</option>
+              {{end}}
+            </select>
+          </div>
+          <div>
+            <label for="lat">Широта (°)</label>
+            <input id="lat" name="lat" type="number" step="0.0001" value="{{.Form.Lat}}" />
+          </div>
+          <div>
+            <label for="lon">Долгота (°)</label>
+            <input id="lon" name="lon" type="number" step="0.0001" value="{{.Form.Lon}}" />
+          </div>
         </div>
-        <div>
-          <label for="lon">Долгота (°)</label>
-          <input id="lon" name="lon" type="number" step="0.0001" value="{{.Form.Lon}}" />
-        </div>
-      </div>
+      {{end}}
 
       <div class="checks">
         <label class="check-item"><input type="checkbox" name="reports" value="wheel" {{if .Form.ShowWheel}}checked{{end}} /> График: Натальное колесо (SVG)</label>
@@ -403,7 +462,7 @@
       {{end}}
 
       <div class="actions">
-        <button class="primary" type="submit">{{if .Form.ProfileID}}Построить и сохранить{{else}}Построить{{end}}</button>
+        <button class="primary" type="submit">{{if .ActiveProfile}}Построить и сохранить{{else}}Построить{{end}}</button>
       </div>
     </form>
 

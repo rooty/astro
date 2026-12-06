@@ -263,3 +263,56 @@ func TestPublicShareLinkWithAuthEnabled(t *testing.T) {
 		t.Fatalf("expected 404 after RevokeShare, got %d", recRevoked.Code)
 	}
 }
+
+func TestProfileBaseSeparateAndAlgorithmSwitch(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	st, err := store.NewStore(filepath.Join(t.TempDir(), "astro.json"))
+	if err != nil {
+		t.Fatalf("NewStore failed: %v", err)
+	}
+	srv.SetStore(st)
+	handler := srv.Routes()
+
+	prof, err := st.CreateProfile("", "Виталий")
+	if err != nil {
+		t.Fatalf("CreateProfile failed: %v", err)
+	}
+
+	// Save user base via POST /profiles/base
+	baseForm := url.Values{
+		"profile_id": {prof.ID},
+		"dates":      {"1985-04-12 14:20"},
+		"city":       {"Берлин"},
+		"tz":         {"Europe/Berlin"},
+		"lat":        {"52.5200"},
+		"lon":        {"13.4050"},
+	}
+	reqBase := httptest.NewRequest(http.MethodPost, "/profiles/base", strings.NewReader(baseForm.Encode()))
+	reqBase.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recBase := httptest.NewRecorder()
+	handler.ServeHTTP(recBase, reqBase)
+	if recBase.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 on POST /profiles/base, got %d", recBase.Code)
+	}
+
+	// Run algorithm using only profile_id + algo + run=1 (no dates/coords in query)
+	reqRun := httptest.NewRequest(http.MethodGet, "/?profile_id="+prof.ID+"&algo=formula_dushi&run=1", nil)
+	recRun := httptest.NewRecorder()
+	handler.ServeHTTP(recRun, reqRun)
+	if recRun.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", recRun.Code)
+	}
+	body := recRun.Body.String()
+	if !strings.Contains(body, "1985-04-12 14:20") || !strings.Contains(body, "Берлин") || !strings.Contains(body, "formula_dushi") {
+		t.Fatal("expected calculation to use saved profile base and selected algorithm")
+	}
+
+	updated, _ := st.GetProfile("", prof.ID)
+	if len(updated.Calculations) != 1 || updated.Calculations[0].City != "Берлин" {
+		t.Fatalf("expected 1 saved calculation for Берлин, got %+v", updated.Calculations)
+	}
+}

@@ -58,6 +58,7 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /profiles", s.handleCreateProfile)
+	mux.HandleFunc("POST /profiles/base", s.handleUpdateProfileBase)
 	mux.HandleFunc("POST /calculations/delete", s.handleDeleteCalculation)
 	mux.HandleFunc("POST /calculations/share", s.handleShareCalculation)
 	mux.HandleFunc("POST /calculations/unshare", s.handleUnshareCalculation)
@@ -124,7 +125,30 @@ type pageData struct {
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	user, _ := auth.UserFromContext(r.Context())
+	ownerEmail := ""
+	if user != nil {
+		ownerEmail = user.Email
+	}
+
+	profileID := strings.TrimSpace(q.Get("profile_id"))
+	calcID := strings.TrimSpace(q.Get("calc_id"))
+
+	var profiles []store.Profile
+	var activeProfile *store.Profile
+	if s.store != nil {
+		profiles = s.store.ListProfiles(ownerEmail)
+		if profileID != "" {
+			if p, ok := s.store.GetProfile(ownerEmail, profileID); ok {
+				activeProfile = &p
+			}
+		}
+	}
+
 	datesRaw := strings.TrimSpace(q.Get("dates"))
+	if datesRaw == "" && activeProfile != nil && activeProfile.Base.DatesRaw != "" {
+		datesRaw = activeProfile.Base.DatesRaw
+	}
 	if datesRaw == "" {
 		datesRaw = "1992-07-14 09:30\n1988-11-03 18:15"
 	}
@@ -138,6 +162,16 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	lonStr := q.Get("lon")
 	cityStr := q.Get("city")
 	tzStr := strings.TrimSpace(q.Get("tz"))
+
+	if activeProfile != nil && !q.Has("lat") && !q.Has("lon") {
+		if activeProfile.Base.City != "" || activeProfile.Base.Timezone != "" || activeProfile.Base.Lat != 0 || activeProfile.Base.Lon != 0 {
+			cityStr = activeProfile.Base.City
+			tzStr = activeProfile.Base.Timezone
+			latStr = fmt.Sprintf("%.4f", activeProfile.Base.Lat)
+			lonStr = fmt.Sprintf("%.4f", activeProfile.Base.Lon)
+		}
+	}
+
 	if latStr == "" && lonStr == "" {
 		latStr = "55.7558"
 		lonStr = "37.6173"
@@ -179,26 +213,6 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	user, _ := auth.UserFromContext(r.Context())
-	ownerEmail := ""
-	if user != nil {
-		ownerEmail = user.Email
-	}
-
-	profileID := strings.TrimSpace(q.Get("profile_id"))
-	calcID := strings.TrimSpace(q.Get("calc_id"))
-
-	var profiles []store.Profile
-	var activeProfile *store.Profile
-	if s.store != nil {
-		profiles = s.store.ListProfiles(ownerEmail)
-		if profileID != "" {
-			if p, ok := s.store.GetProfile(ownerEmail, profileID); ok {
-				activeProfile = &p
-			}
-		}
-	}
-
 	data := pageData{
 		User:          user,
 		Profiles:      profiles,
@@ -220,6 +234,9 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			ShowAspects:     showAspects,
 			ShowDispositors: showDispositors,
 		},
+	}
+	if q.Get("base_saved") == "1" && activeProfile != nil {
+		data.SavedNotice = fmt.Sprintf("База пользователя «%s» сохранена.", activeProfile.Name)
 	}
 
 	loc, err := loadLocation(tzStr)
@@ -272,7 +289,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	savedCount := 0
-	shouldSave := s.store != nil && activeProfile != nil && q.Has("dates")
+	shouldSave := s.store != nil && activeProfile != nil && (q.Has("dates") || q.Get("run") == "1")
 	for _, inp := range inputs {
 		res, err := alg.Calculate(inp)
 		if err != nil {
@@ -337,12 +354,55 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
-	p, err := s.store.CreateProfile(s.currentOwnerEmail(r), r.FormValue("name"))
+	lat, _ := strconv.ParseFloat(r.FormValue("lat"), 64)
+	lon, _ := strconv.ParseFloat(r.FormValue("lon"), 64)
+	base := store.ProfileBase{
+		DatesRaw: strings.TrimSpace(r.FormValue("dates")),
+		City:     strings.TrimSpace(r.FormValue("city")),
+		Timezone: strings.TrimSpace(r.FormValue("tz")),
+		Lat:      lat,
+		Lon:      lon,
+	}
+	p, err := s.store.CreateProfile(s.currentOwnerEmail(r), r.FormValue("name"), base)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	http.Redirect(w, r, "/?profile_id="+url.QueryEscape(p.ID), http.StatusSeeOther)
+}
+
+func (s *Server) handleUpdateProfileBase(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.Error(w, "store is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	profileID := strings.TrimSpace(r.FormValue("profile_id"))
+	lat, err := strconv.ParseFloat(r.FormValue("lat"), 64)
+	if err != nil {
+		http.Error(w, "некорректная широта", http.StatusBadRequest)
+		return
+	}
+	lon, err := strconv.ParseFloat(r.FormValue("lon"), 64)
+	if err != nil {
+		http.Error(w, "некорректная долгота", http.StatusBadRequest)
+		return
+	}
+	base := store.ProfileBase{
+		DatesRaw: strings.TrimSpace(r.FormValue("dates")),
+		City:     strings.TrimSpace(r.FormValue("city")),
+		Timezone: strings.TrimSpace(r.FormValue("tz")),
+		Lat:      lat,
+		Lon:      lon,
+	}
+	if err := s.store.UpdateProfileBase(s.currentOwnerEmail(r), profileID, base); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, "/?profile_id="+url.QueryEscape(profileID)+"&base_saved=1", http.StatusSeeOther)
 }
 
 func (s *Server) handleDeleteCalculation(w http.ResponseWriter, r *http.Request) {

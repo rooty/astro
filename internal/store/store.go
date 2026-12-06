@@ -27,11 +27,21 @@ type SavedCalculation struct {
 	Result        domain.ChartResult `json:"result"`
 }
 
+// ProfileBase stores a user's default birth parameters for repeated calculations.
+type ProfileBase struct {
+	DatesRaw string  `json:"dates_raw,omitempty"`
+	City     string  `json:"city,omitempty"`
+	Timezone string  `json:"timezone,omitempty"`
+	Lat      float64 `json:"lat,omitempty"`
+	Lon      float64 `json:"lon,omitempty"`
+}
+
 // Profile represents a user/client profile that owns multiple saved calculations.
 type Profile struct {
 	ID           string             `json:"id"`
 	OwnerEmail   string             `json:"owner_email,omitempty"`
 	Name         string             `json:"name"`
+	Base         ProfileBase        `json:"base,omitempty"`
 	CreatedAt    time.Time          `json:"created_at"`
 	Calculations []SavedCalculation `json:"calculations"`
 }
@@ -99,8 +109,8 @@ func (s *Store) saveLocked() error {
 	return nil
 }
 
-// CreateProfile creates and persists a new profile.
-func (s *Store) CreateProfile(ownerEmail, name string) (Profile, error) {
+// CreateProfile creates and persists a new profile with optional base birth data.
+func (s *Store) CreateProfile(ownerEmail, name string, base ...ProfileBase) (Profile, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return Profile{}, errors.New("имя пользователя не может быть пустым")
@@ -110,6 +120,11 @@ func (s *Store) CreateProfile(ownerEmail, name string) (Profile, error) {
 		return Profile{}, err
 	}
 
+	var b ProfileBase
+	if len(base) > 0 {
+		b = base[0]
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -117,6 +132,7 @@ func (s *Store) CreateProfile(ownerEmail, name string) (Profile, error) {
 		ID:         id,
 		OwnerEmail: strings.ToLower(strings.TrimSpace(ownerEmail)),
 		Name:       name,
+		Base:       b,
 		CreatedAt:  time.Now().UTC(),
 	}
 	s.profiles = append(s.profiles, p)
@@ -124,6 +140,25 @@ func (s *Store) CreateProfile(ownerEmail, name string) (Profile, error) {
 		return Profile{}, err
 	}
 	return p, nil
+}
+
+// UpdateProfileBase updates the base birth data of an existing profile.
+func (s *Store) UpdateProfileBase(ownerEmail, profileID string, base ProfileBase) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return errors.New("доступ к профилю запрещён")
+		}
+		s.profiles[i].Base = base
+		return s.saveLocked()
+	}
+	return fmt.Errorf("профиль %s не найден", profileID)
 }
 
 // ListProfiles returns profiles visible to ownerEmail (all if ownerEmail is empty).
