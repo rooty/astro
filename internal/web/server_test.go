@@ -17,6 +17,26 @@ import (
 	"astro-service/internal/store"
 )
 
+func TestIndexRendersWithAuthenticatedUser(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	// Verify template renders full page when User is present in context
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	ctx := auth.ContextWithUser(req.Context(), &auth.User{Email: "user@example.com", Name: "Vitalii"})
+	rec := httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, req.WithContext(ctx))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Vitalii") || !strings.Contains(body, "</html>") || !strings.Contains(body, "<svg") {
+		t.Fatal("page truncated or missing full HTML/SVG when authenticated user is present")
+	}
+}
+
 func TestWebRoutes(t *testing.T) {
 	reg := algorithms.NewRegistry()
 	srv, err := NewServer(reg)

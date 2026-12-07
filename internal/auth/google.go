@@ -149,6 +149,11 @@ func UserFromContext(ctx context.Context) (*User, bool) {
 	return u, ok && u != nil
 }
 
+// ContextWithUser returns a context with the given authenticated user attached.
+func ContextWithUser(ctx context.Context, u *User) context.Context {
+	return context.WithValue(ctx, userContextKey, u)
+}
+
 // Middleware enforces authentication on all non-auth routes when Enabled is true.
 func (m *Manager) Middleware(next http.Handler) http.Handler {
 	if !m.Enabled() {
