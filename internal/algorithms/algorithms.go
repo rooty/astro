@@ -117,7 +117,7 @@ func NewRegistry() *Registry {
 				Description: "Ведический сидерический зодиак с айанамшей Лахири, цельнознаковыми домами и строгими орбисами.",
 			},
 			summary: "Сидерический расчёт (айанамша Лахири), цельнознаковые дома.",
-			opts:    calcOptions{ShiftFn: astro.LahiriAyanamsha, HouseMode: houseWholeSign, OrbScale: 0.75},
+			opts:    calcOptions{ShiftFn: astro.LahiriAyanamsha, HouseMode: houseWholeSign, IncludeVedic: true, OrbScale: 0.75},
 		},
 		&configurableAlgorithm{
 			info: domain.AlgorithmInfo{
@@ -126,7 +126,7 @@ func NewRegistry() *Registry {
 				Description: "Сидерический зодиак с айанамшей Б. В. Рамана и цельнознаковой системой домов.",
 			},
 			summary: "Сидерический расчёт (айанамша Рамана), цельнознаковые дома.",
-			opts:    calcOptions{ShiftFn: astro.RamanAyanamsha, HouseMode: houseWholeSign, OrbScale: 0.75},
+			opts:    calcOptions{ShiftFn: astro.RamanAyanamsha, HouseMode: houseWholeSign, IncludeVedic: true, OrbScale: 0.75},
 		},
 		&configurableAlgorithm{
 			info: domain.AlgorithmInfo{
@@ -135,7 +135,7 @@ func NewRegistry() *Registry {
 				Description: "Западная сидерическая школа: айанамша Фагана-Брэдли и равнодомная сетка от Асцендента.",
 			},
 			summary: "Западный сидерический расчёт (айанамша Фагана-Брэдли).",
-			opts:    calcOptions{ShiftFn: astro.FaganBradleyAyanamsha, HouseMode: houseEqual, OrbScale: 0.85},
+			opts:    calcOptions{ShiftFn: astro.FaganBradleyAyanamsha, HouseMode: houseEqual, IncludeVedic: true, OrbScale: 0.85},
 		},
 		&configurableAlgorithm{
 			info: domain.AlgorithmInfo{
@@ -240,10 +240,10 @@ func NewRegistry() *Registry {
 			info: domain.AlgorithmInfo{
 				ID:          "synastry",
 				Name:        "Синастрия (совместимость двух карт)",
-				Description: "Сравнение двух натальных карт: межкарточные аспекты совместимости и обе карты рядом.",
+				Description: "Сравнение двух натальных карт: межкарточные аспекты совместимости, обе карты рядом и ведический расчёт Аштакута.",
 			},
 			summary: "Синастрия (совместимость двух карт)",
-			opts:    calcOptions{Predictive: predSynastry, HouseMode: housePlacidus, OrbScale: 0.75},
+			opts:    calcOptions{Predictive: predSynastry, HouseMode: housePlacidus, IncludeVedic: true, OrbScale: 0.75},
 		},
 		&configurableAlgorithm{
 			info: domain.AlgorithmInfo{
@@ -280,6 +280,33 @@ func NewRegistry() *Registry {
 			},
 			summary: "Карта Дэвисона (средний момент времени пары)",
 			opts:    calcOptions{Predictive: predDavison, HouseMode: housePlacidus, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "tropical_asteroids",
+				Name:        "Тропический + Хирон и астероиды (15 тел)",
+				Description: "Тропический Плацидус с добавлением Хирона (⚷), Цереры (⚳), Паллады (⚴), Юноны (⚵) и Весты (⚶).",
+			},
+			summary: "Тропический зодиак (Плацидус) + Хирон и 4 главных астероида.",
+			opts:    calcOptions{HouseMode: housePlacidus, IncludeAsteroids: true, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "vedic_jyotish",
+				Name:        "Ведический Джйотиш (Накшатры, Вимшоттари Даша, Аштакута)",
+				Description: "Сидерический зодиак Лахири, Whole Sign, 27 накшатр и пады, активная Махадаша/Антардаша на дату события и совместимость Аштакута (36 баллов).",
+			},
+			summary: "Ведический расчёт Джйотиш: накшатры, Вимшоттари Даша и Аштакута.",
+			opts:    calcOptions{ShiftFn: astro.LahiriAyanamsha, HouseMode: houseWholeSign, IncludeVedic: true, OrbScale: 0.75},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "human_design",
+				Name:        "Дизайн Человека (64 ворота: Личность и Дизайн −88°)",
+				Description: "Активации 64 ворот и 6 линий И-Цзин для Личности (момент рождения) и Дизайна (Солнце −88°), Профиль и Инкарнационный крест.",
+			},
+			summary: "Дизайн Человека: 64 ворота И-Цзин, Личность и Дизайн (−88° солнечной дуги).",
+			opts:    calcOptions{HouseMode: houseEqual, IncludeHumanDesign: true, OrbScale: 1.0},
 		},
 	}
 
@@ -363,15 +390,18 @@ var avestanExtraAspects = []aspectSpec{
 }
 
 type calcOptions struct {
-	ShiftFn           func(jd float64) float64
-	Heliocentric      bool
-	SolarHouses       bool
-	HouseMode         houseMode
-	Predictive        predictiveMode
-	Harmonic          float64
-	OrbScale          float64
-	IncludeFictitious bool
-	AvestanAspects    bool
+	ShiftFn            func(jd float64) float64
+	Heliocentric       bool
+	SolarHouses        bool
+	HouseMode          houseMode
+	Predictive         predictiveMode
+	Harmonic           float64
+	OrbScale           float64
+	IncludeFictitious  bool
+	IncludeAsteroids   bool
+	IncludeVedic       bool
+	IncludeHumanDesign bool
+	AvestanAspects     bool
 }
 
 type configurableAlgorithm struct {
@@ -455,21 +485,34 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	jd := astro.JulianDay(calcTime)
 
 	var rawLons map[string]float64
+	var rawDecls map[string]float64
 	var rawBefore, rawAfter map[string]float64
 	if opts.Heliocentric {
 		rawLons = astro.ComputeHeliocentricLongitudes(jd)
 	} else if opts.Predictive == predComposite {
-		lons1 := astro.ComputeTropicalLongitudes(natalJD)
-		lons2 := astro.ComputeTropicalLongitudes(jd)
-		rawLons = make(map[string]float64, len(lons1))
-		for k, l1 := range lons1 {
-			l2 := lons2[k]
-			rawLons[k] = midpointLon(l1, l2)
+		c1 := astro.ComputeGeocentricCoords(natalJD, opts.IncludeAsteroids)
+		c2 := astro.ComputeGeocentricCoords(jd, opts.IncludeAsteroids)
+		rawLons = make(map[string]float64, len(c1))
+		rawDecls = make(map[string]float64, len(c1))
+		for k, v1 := range c1 {
+			v2 := c2[k]
+			rawLons[k] = midpointLon(v1.Longitude, v2.Longitude)
+			rawDecls[k] = (v1.Declination + v2.Declination) / 2.0
 		}
 	} else {
-		rawLons = astro.ComputeTropicalLongitudes(jd)
-		rawBefore = astro.ComputeTropicalLongitudes(jd - 0.25)
-		rawAfter = astro.ComputeTropicalLongitudes(jd + 0.25)
+		coords := astro.ComputeGeocentricCoords(jd, opts.IncludeAsteroids)
+		coordsBefore := astro.ComputeGeocentricCoords(jd-0.25, opts.IncludeAsteroids)
+		coordsAfter := astro.ComputeGeocentricCoords(jd+0.25, opts.IncludeAsteroids)
+		rawLons = make(map[string]float64, len(coords))
+		rawDecls = make(map[string]float64, len(coords))
+		rawBefore = make(map[string]float64, len(coords))
+		rawAfter = make(map[string]float64, len(coords))
+		for k, c := range coords {
+			rawLons[k] = c.Longitude
+			rawDecls[k] = c.Declination
+			rawBefore[k] = coordsBefore[k].Longitude
+			rawAfter[k] = coordsAfter[k].Longitude
+		}
 	}
 
 	var shiftDeg float64
@@ -535,13 +578,22 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		rawLons["lilith"] = astro.MeanLilith(jd)
 		rawLons["selena"] = astro.Selena(jd)
 		rawLons["north_node"] = astro.MeanNorthNode(jd)
+		if rawDecls != nil {
+			rawDecls["lilith"] = astro.EclipticToDeclination(jd, rawLons["lilith"], 0)
+			rawDecls["selena"] = astro.EclipticToDeclination(jd, rawLons["selena"], 0)
+			rawDecls["north_node"] = astro.EclipticToDeclination(jd, rawLons["north_node"], 0)
+		}
 		bodyList = append(bodyList,
 			astro.BodySpec{ID: "lilith", Name: "Лилит", Symbol: "⚸"},
 			astro.BodySpec{ID: "selena", Name: "Селена", Symbol: "⚪"},
 			astro.BodySpec{ID: "north_node", Name: "Сев. Узел", Symbol: "☊"},
 		)
 	}
+	if opts.IncludeAsteroids {
+		bodyList = append(bodyList, astro.AsteroidBodies...)
+	}
 
+	lahiri := astro.LahiriAyanamsha(jd)
 	positions := make([]domain.PlanetPosition, 0, len(bodyList))
 	for _, body := range bodyList {
 		name := body.Name
@@ -554,6 +606,11 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		lon := transform(rawLons[body.ID])
 		signIdx := int(lon/30.0) % 12
 		sign := astro.Signs[signIdx]
+		degInSign := math.Mod(lon, 30.0)
+		decan := int(degInSign/10.0) + 1
+		if decan > 3 {
+			decan = 3
+		}
 
 		var house int
 		if input.TimeUnknown && !opts.SolarHouses {
@@ -574,7 +631,9 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		dignity, score := computeDignity(body.ID, signIdx)
 
 		retro := false
-		if rawBefore != nil && rawAfter != nil && body.ID != "sun" && body.ID != "moon" && body.ID != "lilith" && body.ID != "selena" {
+		stationary := false
+		speedDeg := 0.0
+		if rawBefore != nil && rawAfter != nil && body.ID != "sun" && body.ID != "moon" && body.ID != "lilith" && body.ID != "selena" && body.ID != "north_node" {
 			diff := rawAfter[body.ID] - rawBefore[body.ID]
 			for diff > 180 {
 				diff -= 360
@@ -582,26 +641,47 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 			for diff < -180 {
 				diff += 360
 			}
+			speedDeg = math.Round((diff/0.5)*1000) / 1000
 			if diff < 0 {
 				retro = true
 			}
+			stationary = isStationarySpeed(body.ID, speedDeg)
 		}
+
+		var decl float64
+		var oob bool
+		if rawDecls != nil {
+			decl = math.Round(rawDecls[body.ID]*100) / 100
+			if !isFictitiousBody(body.ID) {
+				oob = math.Abs(rawDecls[body.ID]) > 23.4393
+			}
+		}
+
+		sidLon := astro.NormalizeDeg(rawLons[body.ID] - lahiri)
+		nakName, pada, _, _ := NakshatraAt(sidLon)
 
 		positions = append(positions, domain.PlanetPosition{
 			ID:           body.ID,
 			Name:         name,
 			Symbol:       symbol,
 			Longitude:    math.Round(lon*100) / 100,
+			Declination:  decl,
+			OutOfBounds:  oob,
+			Stationary:   stationary,
+			SpeedDeg:     speedDeg,
 			SignIndex:    signIdx,
 			SignName:     sign.Name,
 			SignSymbol:   sign.Symbol,
-			DegreeInSign: math.Round(math.Mod(lon, 30.0)*100) / 100,
+			DegreeInSign: math.Round(degInSign*100) / 100,
+			Decan:        decan,
 			Element:      sign.Element,
 			Modality:     sign.Modality,
 			House:        house,
 			Dignity:      dignity,
 			AfetikaScore: score,
 			Retrograde:   retro,
+			Nakshatra:    nakName,
+			Pada:         pada,
 		})
 	}
 
@@ -656,29 +736,46 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	traditional := ComputeTraditionalInfo(positions, asc, input.Date.UTC(), eventTime, input.TimeUnknown)
 	shape := ComputeChartShape(positions)
 	domPlanets, domSigns := ComputeDominants(positions, asc, input.TimeUnknown)
+	var declAspects []domain.DeclinationAspect
+	if !opts.Heliocentric && opts.Harmonic <= 1 {
+		declAspects = ComputeDeclinationAspects(positions, 1.0)
+	}
+	mutualReceptions := ComputeMutualReceptions(positions)
+	var vedic *domain.VedicInfo
+	if opts.IncludeVedic {
+		vedic = ComputeVedicInfo(input.Date.UTC(), eventTime, input.PartnerDate)
+	}
+	var hd *domain.HumanDesignInfo
+	if opts.IncludeHumanDesign {
+		hd = ComputeHumanDesign(input.Date.UTC())
+	}
 
 	return domain.ChartResult{
-		Input:           input,
-		AlgorithmID:     info.ID,
-		AlgorithmName:   info.Name,
-		Summary:         summary,
-		Ascendant:       math.Round(asc*100) / 100,
-		TimeUnknown:     input.TimeUnknown,
-		HouseCusps:      houseCusps,
-		Positions:       positions,
-		Aspects:         aspects,
-		NatalPositions:  natalPositions,
-		NatalAspects:    natalAspects,
-		Elements:        elements,
-		Modalities:      modalities,
-		Dispositors:     dispositors,
-		Patterns:        patterns,
-		Stars:           stars,
-		Hemispheres:     hemispheres,
-		Traditional:     traditional,
-		Shape:           shape,
-		DominantPlanets: domPlanets,
-		DominantSigns:   domSigns,
+		Input:              input,
+		AlgorithmID:        info.ID,
+		AlgorithmName:      info.Name,
+		Summary:            summary,
+		Ascendant:          math.Round(asc*100) / 100,
+		TimeUnknown:        input.TimeUnknown,
+		HouseCusps:         houseCusps,
+		Positions:          positions,
+		Aspects:            aspects,
+		NatalPositions:     natalPositions,
+		NatalAspects:       natalAspects,
+		Elements:           elements,
+		Modalities:         modalities,
+		Dispositors:        dispositors,
+		Patterns:           patterns,
+		Stars:              stars,
+		Hemispheres:        hemispheres,
+		Traditional:        traditional,
+		Shape:              shape,
+		DominantPlanets:    domPlanets,
+		DominantSigns:      domSigns,
+		DeclinationAspects: declAspects,
+		MutualReceptions:   mutualReceptions,
+		Vedic:              vedic,
+		HumanDesign:        hd,
 	}, nil
 }
 
@@ -722,9 +819,26 @@ var exaltationSign = map[string]int{
 	"pluto":   4,  // Лев (в русской школе)
 }
 
+func isStationarySpeed(bodyID string, dailySpeed float64) bool {
+	abs := math.Abs(dailySpeed)
+	switch bodyID {
+	case "mercury", "venus":
+		return abs < 0.08
+	case "mars":
+		return abs < 0.05
+	case "jupiter", "saturn", "uranus", "neptune", "pluto", "chiron", "ceres", "pallas", "juno", "vesta":
+		return abs < 0.02
+	default:
+		return false
+	}
+}
+
 func computeDignity(bodyID string, signIdx int) (string, int) {
-	if bodyID == "lilith" || bodyID == "selena" || bodyID == "north_node" {
+	if isFictitiousBody(bodyID) {
 		return "Фиктивная", 0
+	}
+	if bodyID == "chiron" || bodyID == "ceres" || bodyID == "pallas" || bodyID == "juno" || bodyID == "vesta" {
+		return "Астероид", 0
 	}
 	if signRulerID[signIdx] == bodyID {
 		return "Обитель", 5
@@ -740,7 +854,7 @@ func computeDignity(bodyID string, signIdx int) (string, int) {
 			return "Падение", -4
 		}
 	}
-	return "Нейтрально", 0
+	return "Перегрин", 0
 }
 
 func computeDispositors(positions []domain.PlanetPosition) []domain.DispositorLink {
@@ -748,7 +862,7 @@ func computeDispositors(positions []domain.PlanetPosition) []domain.DispositorLi
 	rulerOf := make(map[string]string, 10)
 	for _, p := range positions {
 		byID[p.ID] = p
-		if p.ID != "lilith" && p.ID != "selena" && p.ID != "north_node" {
+		if !isExtraBody(p.ID) {
 			rulerOf[p.ID] = signRulerID[p.SignIndex]
 		}
 	}

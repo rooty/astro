@@ -55,6 +55,15 @@ var Bodies = []BodySpec{
 	{ID: "pluto", Name: "Плутон", Symbol: "♇"},
 }
 
+// AsteroidBodies lists Chiron and the four major asteroids (J2000.0).
+var AsteroidBodies = []BodySpec{
+	{ID: "chiron", Name: "Хирон", Symbol: "⚷"},
+	{ID: "ceres", Name: "Церера", Symbol: "⚳"},
+	{ID: "pallas", Name: "Паллада", Symbol: "⚴"},
+	{ID: "juno", Name: "Юнона", Symbol: "⚵"},
+	{ID: "vesta", Name: "Веста", Symbol: "⚶"},
+}
+
 // NormalizeDeg normalizes an angle in degrees to [0, 360).
 func NormalizeDeg(deg float64) float64 {
 	res := math.Mod(deg, 360.0)
@@ -304,6 +313,31 @@ var planetElements = map[string]orbitalElements{
 	"neptune": {N0: 131.7806, Nd: 3.0173e-5, I0: 1.7700, Id: -2.55e-7, W0: 272.8461, Wd: -6.027e-6, A: 30.05826, E0: 0.008606, Ed: 2.15e-9, M0: 260.2471, Md: 0.005995147},
 }
 
+// asteroidElements uses J2000.0 epoch (jd - 2451545.0).
+var asteroidElements = map[string]orbitalElements{
+	"ceres":  {N0: 80.329, I0: 10.593, W0: 73.597, A: 2.7675, E0: 0.07582, M0: 95.989, Md: 0.214089},
+	"pallas": {N0: 173.096, I0: 34.841, W0: 310.049, A: 2.7726, E0: 0.23099, M0: 78.229, Md: 0.213490},
+	"juno":   {N0: 169.851, I0: 12.982, W0: 248.410, A: 2.6691, E0: 0.25694, M0: 33.077, Md: 0.226018},
+	"vesta":  {N0: 103.851, I0: 7.140, W0: 151.198, A: 2.3618, E0: 0.08874, M0: 20.864, Md: 0.271545},
+	"chiron": {N0: 209.354, I0: 6.931, W0: 339.560, A: 13.6954, E0: 0.38154, M0: 27.608, Md: 0.019446},
+}
+
+// GeoCoord holds geocentric ecliptic longitude, ecliptic latitude, and equatorial declination (all in degrees).
+type GeoCoord struct {
+	Longitude   float64
+	Latitude    float64
+	Declination float64
+}
+
+// EclipticToDeclination converts ecliptic (lonDeg, latDeg) to equatorial declination in degrees for Julian Day jd.
+func EclipticToDeclination(jd, lonDeg, latDeg float64) float64 {
+	t := (jd - 2451545.0) / 36525.0
+	eps := (23.439291 - 0.0130042*t) * deg2rad
+	sinDecl := math.Sin(latDeg*deg2rad)*math.Cos(eps) +
+		math.Cos(latDeg*deg2rad)*math.Sin(eps)*math.Sin(lonDeg*deg2rad)
+	return math.Asin(math.Max(-1.0, math.Min(1.0, sinDecl))) * rad2deg
+}
+
 func sunAndPlutoHelio(d float64) (sunLon, xs, ys, plutoLon, xp, yp float64) {
 	ws := 282.9404 + 4.70935e-5*d
 	es := 0.016709 - 1.151e-9*d
@@ -403,6 +437,107 @@ func ComputeTropicalLongitudes(jd float64) map[string]float64 {
 	return out
 }
 
+// ComputeGeocentricCoords computes geocentric tropical longitude, latitude, and equatorial declination
+// for the 10 main bodies and optionally Chiron + 4 major asteroids.
+func ComputeGeocentricCoords(jd float64, includeAsteroids bool) map[string]GeoCoord {
+	d := jd - 2451543.5
+	sunLon, xs, ys, _, xp, yp := sunAndPlutoHelio(d)
+	ms := NormalizeDeg(356.0470 + 0.9856002585*d)
+
+	out := make(map[string]GeoCoord, 16)
+	out["sun"] = GeoCoord{
+		Longitude:   sunLon,
+		Latitude:    0,
+		Declination: EclipticToDeclination(jd, sunLon, 0),
+	}
+
+	// Moon
+	nm := NormalizeDeg(125.1228 - 0.0529538083*d)
+	im := 5.1454
+	wm := NormalizeDeg(318.0634 + 0.1643573223*d)
+	am := 60.2666
+	em := 0.054900
+	mm := NormalizeDeg(115.3654 + 13.0649929509*d)
+	moonEl := orbitalElements{N0: nm, I0: im, W0: wm, A: am, E0: em, M0: mm}
+	xm, ym, zm := helioXYZ3D(moonEl, 0)
+	moonLon := NormalizeDeg(math.Atan2(ym, xm) * rad2deg)
+	lm := NormalizeDeg(nm + wm + mm)
+	dm := lm - sunLon
+	fm := lm - nm
+	moonLon += -1.274*math.Sin((mm-2*dm)*deg2rad) +
+		0.658*math.Sin(2*dm*deg2rad) -
+		0.186*math.Sin(ms*deg2rad) -
+		0.059*math.Sin((2*mm-2*dm)*deg2rad) -
+		0.057*math.Sin((mm-2*dm+ms)*deg2rad) +
+		0.053*math.Sin((mm+2*dm)*deg2rad) +
+		0.046*math.Sin((2*dm-ms)*deg2rad) +
+		0.041*math.Sin((mm-ms)*deg2rad) -
+		0.035*math.Sin(dm*deg2rad) -
+		0.031*math.Sin((mm+ms)*deg2rad) -
+		0.015*math.Sin((2*fm-2*dm)*deg2rad) +
+		0.011*math.Sin((mm-4*dm)*deg2rad)
+	moonLon = NormalizeDeg(moonLon)
+	moonLat := math.Atan2(zm, math.Sqrt(xm*xm+ym*ym))*rad2deg - 0.173*math.Sin((fm-2*dm)*deg2rad)
+	out["moon"] = GeoCoord{
+		Longitude:   moonLon,
+		Latitude:    moonLat,
+		Declination: EclipticToDeclination(jd, moonLon, moonLat),
+	}
+
+	for id, el := range planetElements {
+		xh, yh, zh := helioXYZ3D(el, d)
+		xg, yg, zg := xh+xs, yh+ys, zh
+		lon := NormalizeDeg(math.Atan2(yg, xg) * rad2deg)
+		lat := math.Atan2(zg, math.Sqrt(xg*xg+yg*yg)) * rad2deg
+		out[id] = GeoCoord{
+			Longitude:   lon,
+			Latitude:    lat,
+			Declination: EclipticToDeclination(jd, lon, lat),
+		}
+	}
+
+	// Pluto (Schlyter analytical heliocentric latitude)
+	p := 238.95 + 0.003968789*d
+	plutoLat := -3.9082 -
+		5.453*math.Sin(p*deg2rad) - 14.975*math.Cos(p*deg2rad) +
+		3.527*math.Sin(2*p*deg2rad) + 1.673*math.Cos(2*p*deg2rad) -
+		1.051*math.Sin(3*p*deg2rad) + 0.328*math.Cos(3*p*deg2rad)
+	plutoR := math.Sqrt(xp*xp + yp*yp)
+	zp := plutoR * math.Sin(plutoLat*deg2rad)
+	plutoGeoLon := NormalizeDeg(math.Atan2(yp+ys, xp+xs) * rad2deg)
+	plutoGeoLat := math.Atan2(zp, math.Sqrt((xp+xs)*(xp+xs)+(yp+ys)*(yp+ys))) * rad2deg
+	out["pluto"] = GeoCoord{
+		Longitude:   plutoGeoLon,
+		Latitude:    plutoGeoLat,
+		Declination: EclipticToDeclination(jd, plutoGeoLon, plutoGeoLat),
+	}
+
+	if includeAsteroids {
+		dJ2K := jd - 2451545.0
+		for id, el := range asteroidElements {
+			xh, yh, zh := helioXYZ3D(el, dJ2K)
+			xg, yg, zg := xh+xs, yh+ys, zh
+			lon := NormalizeDeg(math.Atan2(yg, xg) * rad2deg)
+			lat := math.Atan2(zg, math.Sqrt(xg*xg+yg*yg)) * rad2deg
+			out[id] = GeoCoord{
+				Longitude:   lon,
+				Latitude:    lat,
+				Declination: EclipticToDeclination(jd, lon, lat),
+			}
+		}
+	}
+
+	return out
+}
+
+// FindSolarArcTime finds the UTC time before birthTime when the Sun was arcBackDeg degrees earlier in ecliptic longitude.
+func FindSolarArcTime(birthTime time.Time, arcBackDeg float64) time.Time {
+	natalSun := ComputeTropicalLongitudes(JulianDay(birthTime))["sun"]
+	targetLon := NormalizeDeg(natalSun - arcBackDeg)
+	approx := birthTime.UTC().Add(-time.Duration((arcBackDeg / 0.985647) * 24.0 * float64(time.Hour)))
+	return FindSolarReturn(targetLon, approx)
+}
+
 // FindSolarReturn finds the exact UTC time near targetYear when the Sun returns to natalSunLon.
 func FindSolarReturn(natalSunLon float64, approxTime time.Time) time.Time {
 	t := approxTime.UTC()
@@ -497,6 +632,11 @@ func helioToEcliptic(el orbitalElements, d float64) (float64, float64) {
 }
 
 func helioXYZ(el orbitalElements, d float64) (float64, float64) {
+	xh, yh, _ := helioXYZ3D(el, d)
+	return xh, yh
+}
+
+func helioXYZ3D(el orbitalElements, d float64) (float64, float64, float64) {
 	n := NormalizeDeg(el.N0 + el.Nd*d) * deg2rad
 	i := (el.I0 + el.Id*d) * deg2rad
 	w := NormalizeDeg(el.W0 + el.Wd*d) * deg2rad
@@ -518,5 +658,6 @@ func helioXYZ(el orbitalElements, d float64) (float64, float64) {
 
 	xh := r * (math.Cos(n)*math.Cos(v+w) - math.Sin(n)*math.Sin(v+w)*math.Cos(i))
 	yh := r * (math.Sin(n)*math.Cos(v+w) + math.Cos(n)*math.Sin(v+w)*math.Cos(i))
-	return xh, yh
+	zh := r * math.Sin(v+w) * math.Sin(i)
+	return xh, yh, zh
 }

@@ -35,19 +35,30 @@ func RenderMarkdown(res domain.ChartResult) string {
 	}
 
 	b.WriteString("## Положения небесных тел\n\n")
-	b.WriteString("| Тело | Знак | Градус | Дом | Афетика | Ретро |\n")
-	b.WriteString("|---|---|---|---|---|---|\n")
+	b.WriteString("| Тело | Знак | Градус | Дек. | Склонение | Дом | Афетика | Накшатра | Движение |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|\n")
 	for _, p := range res.Positions {
 		house := "—"
 		if p.House > 0 {
 			house = fmt.Sprintf("%d", p.House)
 		}
-		retro := ""
+		var flags []string
 		if p.Retrograde {
-			retro = "℞"
+			flags = append(flags, "℞")
 		}
-		b.WriteString(fmt.Sprintf("| %s %s | %s %s | %.2f° | %s | %s (%+d) | %s |\n",
-			p.Symbol, p.Name, p.SignSymbol, p.SignName, p.DegreeInSign, house, p.Dignity, p.AfetikaScore, retro))
+		if p.Stationary {
+			flags = append(flags, "Стац.")
+		}
+		if p.OutOfBounds {
+			flags = append(flags, "OOB")
+		}
+		moveStr := strings.Join(flags, " ")
+		nak := "—"
+		if p.Nakshatra != "" {
+			nak = fmt.Sprintf("%s (%d)", p.Nakshatra, p.Pada)
+		}
+		b.WriteString(fmt.Sprintf("| %s %s | %s %s | %.2f° | %d | %+.1f° | %s | %s (%+d) | %s | %s |\n",
+			p.Symbol, p.Name, p.SignSymbol, p.SignName, p.DegreeInSign, p.Decan, p.Declination, house, p.Dignity, p.AfetikaScore, nak, moveStr))
 	}
 	b.WriteString("\n")
 
@@ -103,6 +114,38 @@ func RenderMarkdown(res domain.ChartResult) string {
 			ds = append(ds, fmt.Sprintf("%s %s (%d%%)", s.Symbol, s.Sign, s.Percent))
 		}
 		b.WriteString("- **Доминантные знаки:** " + strings.Join(ds, ", ") + "\n")
+	}
+	if len(res.MutualReceptions) > 0 {
+		b.WriteString("\n## Взаимные рецепции\n\n")
+		for _, mr := range res.MutualReceptions {
+			b.WriteString(fmt.Sprintf("- **%s** (%s) ⇄ **%s** (%s)\n", mr.BodyA, mr.SignA, mr.BodyB, mr.SignB))
+		}
+	}
+	if len(res.DeclinationAspects) > 0 {
+		b.WriteString("\n## Параллели и контрпараллели склонения\n\n")
+		for _, da := range res.DeclinationAspects {
+			b.WriteString(fmt.Sprintf("- %s — %s: **%s** (орбис %.2f°)\n", da.BodyA, da.BodyB, da.Type, da.Orb))
+		}
+	}
+	if res.Vedic != nil {
+		v := res.Vedic
+		b.WriteString("\n## Ведический расчёт (Джйотиш)\n\n")
+		b.WriteString(fmt.Sprintf("- **Накшатра Луны:** %s (пада %d, управитель — %s)\n", v.MoonNakshatra, v.MoonPada, v.MoonLord))
+		b.WriteString(fmt.Sprintf("- **Вимшоттари Даша:** Махадаша **%s** (%s — %s), Антардаша **%s** (до %s)\n",
+			v.Mahadasha, v.MahadashaStart, v.MahadashaEnd, v.Antardasha, v.AntardashaEnd))
+		if v.AshtakootaMax > 0 {
+			b.WriteString(fmt.Sprintf("- **Совместимость Аштакута:** %.1f / %.0f (%s)\n", v.AshtakootaScore, v.AshtakootaMax, v.AshtakootaVerdict))
+		}
+	}
+	if res.HumanDesign != nil {
+		hd := res.HumanDesign
+		b.WriteString("\n## Дизайн Человека (64 ворота)\n\n")
+		b.WriteString(fmt.Sprintf("- **Профиль:** %s · **Крест:** %s · **Дата Дизайна (−88°):** %s UTC\n\n", hd.Profile, hd.Cross, hd.DesignTime.UTC().Format("2006-01-02 15:04")))
+		b.WriteString("| Тело | Личность (Ворота.Линия) | Дизайн (Ворота.Линия) |\n|---|---|---|\n")
+		for i, pg := range hd.Personality {
+			dg := hd.Design[i]
+			b.WriteString(fmt.Sprintf("| %s %s | %d.%d | %d.%d |\n", pg.Symbol, pg.Body, pg.Gate, pg.Line, dg.Gate, dg.Line))
+		}
 	}
 
 	return b.String()

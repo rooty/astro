@@ -39,16 +39,81 @@ type PlanetPosition struct {
 	Name         string   `json:"name"`
 	Symbol       string   `json:"symbol"`
 	Longitude    float64  `json:"longitude"`
+	Declination  float64  `json:"declination"`
+	OutOfBounds  bool     `json:"out_of_bounds,omitempty"`
+	Stationary   bool     `json:"stationary,omitempty"`
+	SpeedDeg     float64  `json:"speed_deg,omitempty"`
 	SignIndex    int      `json:"sign_index"`
 	SignName     string   `json:"sign_name"`
 	SignSymbol   string   `json:"sign_symbol"`
 	DegreeInSign float64  `json:"degree_in_sign"`
+	Decan        int      `json:"decan,omitempty"`
 	Element      Element  `json:"element"`
 	Modality     Modality `json:"modality"`
 	House        int      `json:"house"`
 	Dignity      string   `json:"dignity"`
 	AfetikaScore int      `json:"afetika_score"`
 	Retrograde   bool     `json:"retrograde,omitempty"`
+	Nakshatra    string   `json:"nakshatra,omitempty"`
+	Pada         int      `json:"pada,omitempty"`
+}
+
+// DeclinationAspect describes a Parallel or Contra-Parallel in equatorial declination.
+type DeclinationAspect struct {
+	BodyA string  `json:"body_a"`
+	BodyB string  `json:"body_b"`
+	Type  string  `json:"type"`
+	Orb   float64 `json:"orb"`
+}
+
+// MutualReception describes two planets occupying each other's domicile signs.
+type MutualReception struct {
+	BodyA string `json:"body_a"`
+	SignA string `json:"sign_a"`
+	BodyB string `json:"body_b"`
+	SignB string `json:"sign_b"`
+}
+
+// KootaItem describes one factor of the 36-point Vedic Ashtakoota compatibility score.
+type KootaItem struct {
+	Name  string  `json:"name"`
+	Score float64 `json:"score"`
+	Max   float64 `json:"max"`
+	Note  string  `json:"note,omitempty"`
+}
+
+// VedicInfo holds Jyotish metrics (Moon Nakshatra, Vimshottari Dasha, Ashtakoota compatibility).
+type VedicInfo struct {
+	MoonNakshatra     string      `json:"moon_nakshatra"`
+	MoonPada          int         `json:"moon_pada"`
+	MoonLord          string      `json:"moon_lord"`
+	Mahadasha         string      `json:"mahadasha"`
+	MahadashaStart    string      `json:"mahadasha_start"`
+	MahadashaEnd      string      `json:"mahadasha_end"`
+	Antardasha        string      `json:"antardasha"`
+	AntardashaEnd     string      `json:"antardasha_end"`
+	AshtakootaScore   float64     `json:"ashtakoota_score,omitempty"`
+	AshtakootaMax     float64     `json:"ashtakoota_max,omitempty"`
+	AshtakootaVerdict string      `json:"ashtakoota_verdict,omitempty"`
+	Kootas            []KootaItem `json:"kootas,omitempty"`
+}
+
+// HumanDesignGate describes a single planetary activation in the 64-gate Rave Mandala.
+type HumanDesignGate struct {
+	Body      string  `json:"body"`
+	Symbol    string  `json:"symbol"`
+	Gate      int     `json:"gate"`
+	Line      int     `json:"line"`
+	Longitude float64 `json:"longitude"`
+}
+
+// HumanDesignInfo holds Personality (birth) and Design (-88° solar arc) 64-gate activations.
+type HumanDesignInfo struct {
+	DesignTime  time.Time         `json:"design_time"`
+	Profile     string            `json:"profile"`
+	Cross       string            `json:"cross"`
+	Personality []HumanDesignGate `json:"personality"`
+	Design      []HumanDesignGate `json:"design"`
 }
 
 // Aspect describes an angular relationship between two celestial bodies.
@@ -167,8 +232,12 @@ type ChartResult struct {
 	Hemispheres     *HemisphereSummary `json:"hemispheres,omitempty"`
 	Traditional     *TraditionalInfo   `json:"traditional,omitempty"`
 	Shape           *ChartShapeInfo    `json:"shape,omitempty"`
-	DominantPlanets []DominantPlanet   `json:"dominant_planets,omitempty"`
-	DominantSigns   []DominantSign     `json:"dominant_signs,omitempty"`
+	DominantPlanets    []DominantPlanet    `json:"dominant_planets,omitempty"`
+	DominantSigns      []DominantSign      `json:"dominant_signs,omitempty"`
+	DeclinationAspects []DeclinationAspect `json:"declination_aspects,omitempty"`
+	MutualReceptions   []MutualReception   `json:"mutual_receptions,omitempty"`
+	Vedic              *VedicInfo          `json:"vedic,omitempty"`
+	HumanDesign        *HumanDesignInfo    `json:"human_design,omitempty"`
 }
 
 // AlgorithmInfo describes a selectable calculation algorithm.
@@ -188,4 +257,5 @@ const (
 	ReportAspects     ReportType = "aspects"
 	ReportDispositors ReportType = "dispositors"
 	ReportStructure   ReportType = "structure"
+	ReportAspectGrid  ReportType = "aspect_grid"
 )

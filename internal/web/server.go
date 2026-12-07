@@ -105,6 +105,7 @@ type formState struct {
 	Lon             string
 	ShowWheel       bool
 	ShowBalance     bool
+	ShowAspectGrid  bool
 	ShowPositions   bool
 	ShowAspects     bool
 	ShowDispositors bool
@@ -117,8 +118,10 @@ type renderedResult struct {
 	DateFormatted  string
 	DateQuery      string
 	NatalWheelSVG  template.HTML
+	BiWheelSVG     template.HTML
 	WheelSVG       template.HTML
 	BalanceSVG     template.HTML
+	AspectGridSVG  template.HTML
 	Interpretation interpret.Report
 }
 
@@ -216,15 +219,17 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reports := q["reports"]
-	showWheel, showBalance, showPositions, showAspects, showDispositors, showStructure, showInterpret := true, true, true, true, true, true, true
+	showWheel, showBalance, showAspectGrid, showPositions, showAspects, showDispositors, showStructure, showInterpret := true, true, true, true, true, true, true, true
 	if len(reports) > 0 {
-		showWheel, showBalance, showPositions, showAspects, showDispositors, showStructure, showInterpret = false, false, false, false, false, false, false
+		showWheel, showBalance, showAspectGrid, showPositions, showAspects, showDispositors, showStructure, showInterpret = false, false, false, false, false, false, false, false
 		for _, rep := range reports {
 			switch rep {
 			case "wheel":
 				showWheel = true
 			case "balance":
 				showBalance = true
+			case "aspect_grid":
+				showAspectGrid = true
 			case "positions":
 				showPositions = true
 			case "aspects":
@@ -261,6 +266,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			Lon:             lonStr,
 			ShowWheel:       showWheel,
 			ShowBalance:     showBalance,
+			ShowAspectGrid:  showAspectGrid,
 			ShowPositions:   showPositions,
 			ShowAspects:     showAspects,
 			ShowDispositors: showDispositors,
@@ -392,8 +398,10 @@ func toRenderedResult(res domain.ChartResult, loc *time.Location) renderedResult
 		DateFormatted:  dateFmt,
 		DateQuery:      url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
 		NatalWheelSVG:  template.HTML(render.RenderNatalWheelSVG(res)),
+		BiWheelSVG:     template.HTML(render.RenderBiWheelSVG(res)),
 		WheelSVG:       template.HTML(render.RenderWheelSVG(res)),
 		BalanceSVG:     template.HTML(render.RenderBalanceSVG(res)),
+		AspectGridSVG:  template.HTML(render.RenderAspectGridSVG(res)),
 		Interpretation: interpret.Build(res),
 	}
 }
@@ -522,10 +530,12 @@ func (s *Server) renderPage(w http.ResponseWriter, status int, data pageData) {
 }
 
 type guidePageData struct {
-	Version          string
-	Algorithms       []domain.AlgorithmInfo
-	SampleWheelSVG   template.HTML
-	SampleBalanceSVG template.HTML
+	Version             string
+	Algorithms          []domain.AlgorithmInfo
+	SampleWheelSVG      template.HTML
+	SampleBalanceSVG    template.HTML
+	SampleBiWheelSVG    template.HTML
+	SampleAspectGridSVG template.HTML
 }
 
 func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
@@ -536,12 +546,23 @@ func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
 		Latitude:  55.7558,
 		Longitude: 37.6173,
 	})
+	transitAlg, _ := s.registry.Get("transit")
+	evDate := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	transitRes, _ := transitAlg.Calculate(domain.BirthInput{
+		Date:      time.Date(1992, 7, 14, 6, 30, 0, 0, time.UTC),
+		EventDate: &evDate,
+		HasTime:   true,
+		Latitude:  55.7558,
+		Longitude: 37.6173,
+	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.tmpl.ExecuteTemplate(w, "guide.html", guidePageData{
-		Version:          version.Version,
-		Algorithms:       s.registry.List(),
-		SampleWheelSVG:   template.HTML(render.RenderWheelSVG(sampleRes)),
-		SampleBalanceSVG: template.HTML(render.RenderBalanceSVG(sampleRes)),
+		Version:             version.Version,
+		Algorithms:          s.registry.List(),
+		SampleWheelSVG:      template.HTML(render.RenderWheelSVG(sampleRes)),
+		SampleBalanceSVG:    template.HTML(render.RenderBalanceSVG(sampleRes)),
+		SampleBiWheelSVG:    template.HTML(render.RenderBiWheelSVG(transitRes)),
+		SampleAspectGridSVG: template.HTML(render.RenderAspectGridSVG(sampleRes)),
 	})
 }
 
@@ -682,6 +703,13 @@ func writeSVG(w http.ResponseWriter, kind string, res domain.ChartResult) {
 	switch kind {
 	case "balance":
 		svg = render.RenderBalanceSVG(res)
+	case "aspect_grid":
+		svg = render.RenderAspectGridSVG(res)
+	case "biwheel":
+		svg = render.RenderBiWheelSVG(res)
+		if svg == "" {
+			svg = render.RenderWheelSVG(res)
+		}
 	case "natal_wheel":
 		svg = render.RenderNatalWheelSVG(res)
 		if svg == "" {

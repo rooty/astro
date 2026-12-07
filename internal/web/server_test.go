@@ -60,12 +60,26 @@ func TestWebRoutes(t *testing.T) {
 		t.Fatal("rendered HTML missing inline SVG")
 	}
 
-	// 2. Export SVG
+	// 2. Export SVG (balance, aspect_grid, biwheel)
 	reqSVG := httptest.NewRequest(http.MethodGet, "/export/svg?date=1992-07-14+09:30&algo=harmonic_5&kind=balance", nil)
 	recSVG := httptest.NewRecorder()
 	handler.ServeHTTP(recSVG, reqSVG)
 	if recSVG.Code != http.StatusOK || !strings.Contains(recSVG.Header().Get("Content-Type"), "image/svg+xml") {
 		t.Fatalf("unexpected SVG export response: %d %s", recSVG.Code, recSVG.Header().Get("Content-Type"))
+	}
+
+	reqGrid := httptest.NewRequest(http.MethodGet, "/export/svg?date=1992-07-14+09:30&algo=tropical_equal&kind=aspect_grid", nil)
+	recGrid := httptest.NewRecorder()
+	handler.ServeHTTP(recGrid, reqGrid)
+	if recGrid.Code != http.StatusOK || !strings.Contains(recGrid.Body.String(), "aspect-grid-svg") {
+		t.Fatalf("unexpected aspect_grid SVG export: %d", recGrid.Code)
+	}
+
+	reqBi := httptest.NewRequest(http.MethodGet, "/export/svg?date=1992-07-14+09:30&event_date=2026-12-07&algo=transit&kind=biwheel", nil)
+	recBi := httptest.NewRecorder()
+	handler.ServeHTTP(recBi, reqBi)
+	if recBi.Code != http.StatusOK || !strings.Contains(recBi.Body.String(), "biwheel-svg") {
+		t.Fatalf("unexpected biwheel SVG export: %d", recBi.Code)
 	}
 
 	// 3. Export CSV
@@ -105,7 +119,8 @@ func TestWebRoutes(t *testing.T) {
 	reqGuide := httptest.NewRequest(http.MethodGet, "/guide", nil)
 	recGuide := httptest.NewRecorder()
 	handler.ServeHTTP(recGuide, reqGuide)
-	if recGuide.Code != http.StatusOK || !strings.Contains(recGuide.Body.String(), "tropical_placidus") || !strings.Contains(recGuide.Body.String(), "<svg") {
+	if recGuide.Code != http.StatusOK || !strings.Contains(recGuide.Body.String(), "tropical_placidus") ||
+		!strings.Contains(recGuide.Body.String(), "biwheel-svg") || !strings.Contains(recGuide.Body.String(), "aspect-grid-svg") {
 		t.Fatalf("unexpected /guide response: %d", recGuide.Code)
 	}
 

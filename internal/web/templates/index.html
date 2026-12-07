@@ -577,10 +577,11 @@
       <div class="checks">
         <label class="check-item"><input type="checkbox" name="reports" value="wheel" {{if .Form.ShowWheel}}checked{{end}} /> График: Натальное колесо (SVG)</label>
         <label class="check-item"><input type="checkbox" name="reports" value="balance" {{if .Form.ShowBalance}}checked{{end}} /> График: Баланс стихий и модальностей (SVG)</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="aspect_grid" {{if .Form.ShowAspectGrid}}checked{{end}} /> График: Матрица аспектов (SVG)</label>
         <label class="check-item"><input type="checkbox" name="reports" value="positions" {{if .Form.ShowPositions}}checked{{end}} /> Таблица: Положения и афетика</label>
         <label class="check-item"><input type="checkbox" name="reports" value="aspects" {{if .Form.ShowAspects}}checked{{end}} /> Таблица: Аспекты</label>
         <label class="check-item"><input type="checkbox" name="reports" value="dispositors" {{if .Form.ShowDispositors}}checked{{end}} /> Таблица: Формула души (диспозиторы)</label>
-        <label class="check-item"><input type="checkbox" name="reports" value="structure" {{if .Form.ShowStructure}}checked{{end}} /> Структура (фигуры, звёзды, полусферы)</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="structure" {{if .Form.ShowStructure}}checked{{end}} /> Структура (фигуры, звёзды, Джйотиш, Дизайн)</label>
         <label class="check-item"><input type="checkbox" name="reports" value="interpret" {{if .Form.ShowInterpret}}checked{{end}} /> Расшифровка расчёта</label>
         <label class="check-item"><input type="checkbox" name="time_unknown" value="1" {{if .Form.TimeUnknown}}checked{{end}} /> Время рождения неизвестно</label>
       </div>
@@ -665,14 +666,14 @@
           </div>
         </div>
 
-        {{if or $.Form.ShowWheel $.Form.ShowBalance}}
+        {{if or $.Form.ShowWheel $.Form.ShowBalance $.Form.ShowAspectGrid}}
           <div class="charts-grid">
             {{if $.Form.ShowWheel}}
               {{if .NatalWheelSVG}}
                 <div class="card">
                   <div class="card-head">
                     <h3>{{if eq .Chart.AlgorithmID "synastry"}}Карта 1{{else}}Карта на дату рождения{{end}} ({{.Chart.Input.Date.Format "2006-01-02"}})</h3>
-                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=natal_wheel">Скачать SVG</a>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=natal_wheel">Скачать SVG</a>
                   </div>
                   {{.NatalWheelSVG}}
                 </div>
@@ -680,18 +681,36 @@
               <div class="card">
                 <div class="card-head">
                   <h3>{{if eq .Chart.AlgorithmID "synastry"}}Карта 2{{if .Chart.Input.PartnerDate}} ({{.Chart.Input.PartnerDate.Format "2006-01-02"}}){{end}}{{else if .NatalWheelSVG}}Карта на момент события{{if .Chart.Input.EventDate}} ({{.Chart.Input.EventDate.Format "2006-01-02"}}){{end}}{{else}}Натальное колесо{{end}}</h3>
-                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
                 </div>
                 {{.WheelSVG}}
               </div>
+              {{if .BiWheelSVG}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Двойное колесо (Bi-Wheel: совмещение)</h3>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=biwheel">Скачать SVG</a>
+                  </div>
+                  {{.BiWheelSVG}}
+                </div>
+              {{end}}
             {{end}}
             {{if and $.Form.ShowBalance (not .NatalWheelSVG)}}
               <div class="card">
                 <div class="card-head">
                   <h3>Баланс стихий и модальностей</h3>
-                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
                 </div>
                 {{.BalanceSVG}}
+              </div>
+            {{end}}
+            {{if $.Form.ShowAspectGrid}}
+              <div class="card">
+                <div class="card-head">
+                  <h3>Матрица аспектов (Aspect Grid)</h3>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=aspect_grid">Скачать SVG</a>
+                </div>
+                {{.AspectGridSVG}}
               </div>
             {{end}}
           </div>
@@ -699,14 +718,14 @@
             <div class="card" style="margin-bottom: 20px;">
               <div class="card-head">
                 <h3>Баланс стихий и модальностей</h3>
-                <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
+                <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
               </div>
               <div style="max-width: 620px;">{{.BalanceSVG}}</div>
             </div>
           {{end}}
         {{end}}
 
-        {{if or $.Form.ShowPositions $.Form.ShowAspects $.Form.ShowDispositors}}
+        {{if or $.Form.ShowPositions $.Form.ShowAspects $.Form.ShowDispositors $.Form.ShowStructure}}
           <div class="tables-grid">
             {{if $.Form.ShowPositions}}
               <div class="card">
@@ -721,18 +740,22 @@
                       <th>Тело</th>
                       <th>Знак</th>
                       <th>Градус</th>
+                      <th>Склон.</th>
                       <th>Дом</th>
                       <th>Афетика</th>
+                      <th>Накшатра</th>
                     </tr>
                   </thead>
                   <tbody>
                     {{range .Chart.Positions}}
                       <tr>
-                        <td>{{.Symbol}} {{.Name}}{{if .Retrograde}} <span style="color: var(--danger); font-weight: 700;" title="Ретроградная">℞</span>{{end}}</td>
-                        <td>{{.SignSymbol}} {{.SignName}}</td>
+                        <td>{{.Symbol}} {{.Name}}{{if .Retrograde}} <span style="color: var(--danger); font-weight: 700;" title="Ретроградная">℞</span>{{end}}{{if .Stationary}} <span class="badge" style="padding: 1px 5px; font-size: 0.72rem;" title="Стационарная (скорость близка к 0)">S</span>{{end}}</td>
+                        <td>{{.SignSymbol}} {{.SignName}} ({{.Decan}}д)</td>
                         <td>{{printf "%.2f" .DegreeInSign}}°</td>
+                        <td>{{printf "%+.1f" .Declination}}°{{if .OutOfBounds}} <span class="badge" style="padding: 1px 5px; font-size: 0.72rem; color: var(--danger);" title="Вне границ склонения (>23.44°)">OOB</span>{{end}}</td>
                         <td>{{if gt .House 0}}{{.House}}{{else}}—{{end}}</td>
                         <td>{{.Dignity}} ({{if gt .AfetikaScore 0}}+{{end}}{{.AfetikaScore}})</td>
+                        <td>{{if .Nakshatra}}{{.Nakshatra}} ({{.Pada}}){{else}}—{{end}}</td>
                       </tr>
                     {{end}}
                   </tbody>
@@ -804,10 +827,10 @@
               </div>
             {{end}}
             {{if $.Form.ShowStructure}}
-              {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
+              {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres .Chart.MutualReceptions .Chart.DeclinationAspects .Chart.Vedic .Chart.HumanDesign}}
                 <div class="card">
                   <div class="card-head">
-                    <h3>Структура карты: фигуры, звёзды, традиция</h3>
+                    <h3>Структура карты: фигуры, звёзды, традиция, Джйотиш, Дизайн</h3>
                   </div>
                   {{if .Chart.Traditional}}
                     <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); line-height: 1.5;">
@@ -829,6 +852,45 @@
                       {{if .Chart.DominantPlanets}} · Доминанты: {{range $i, $dp := .Chart.DominantPlanets}}{{if $i}}, {{end}}<strong style="color: var(--text);">{{$dp.Symbol}} {{$dp.Name}}</strong> ({{printf "%.1f" $dp.Score}}){{end}}{{end}}
                     </p>
                   {{end}}
+                  {{if .Chart.MutualReceptions}}
+                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
+                      Взаимные рецепции: {{range $i, $mr := .Chart.MutualReceptions}}{{if $i}}; {{end}}<strong style="color: var(--text);">{{$mr.BodyA}} ({{$mr.SignA}}) ⇄ {{$mr.BodyB}} ({{$mr.SignB}})</strong>{{end}}
+                    </p>
+                  {{end}}
+                  {{if .Chart.Vedic}}
+                    <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.88rem;">
+                      <div><strong>Джйотиш:</strong> Накшатра Луны — <strong>{{.Chart.Vedic.MoonNakshatra}}</strong> (пада {{.Chart.Vedic.MoonPada}}, управитель {{.Chart.Vedic.MoonLord}})</div>
+                      <div style="margin-top: 4px; color: var(--muted);">Вимшоттари Даша: <strong style="color: var(--text);">{{.Chart.Vedic.Mahadasha}}</strong> ({{.Chart.Vedic.MahadashaStart}} — {{.Chart.Vedic.MahadashaEnd}}) / <strong style="color: var(--text);">{{.Chart.Vedic.Antardasha}}</strong> (до {{.Chart.Vedic.AntardashaEnd}})</div>
+                      {{if gt .Chart.Vedic.AshtakootaMax 0.0}}
+                        <div style="margin-top: 6px;"><strong>Аштакута (совместимость):</strong> <span class="badge">{{printf "%.1f" .Chart.Vedic.AshtakootaScore}} / {{printf "%.0f" .Chart.Vedic.AshtakootaMax}}</span> — {{.Chart.Vedic.AshtakootaVerdict}}</div>
+                        {{if .Chart.Vedic.Kootas}}
+                          <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px;">
+                            {{range .Chart.Vedic.Kootas}}<span class="badge" style="font-size: 0.76rem;">{{.Name}}: {{printf "%.1f" .Score}}/{{printf "%.0f" .Max}}</span>{{end}}
+                          </div>
+                        {{end}}
+                      {{end}}
+                    </div>
+                  {{end}}
+                  {{if .Chart.HumanDesign}}
+                    <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.88rem;">
+                      <div style="margin-bottom: 8px;"><strong>Дизайн Человека:</strong> Профиль <span class="badge">{{.Chart.HumanDesign.Profile}}</span> · Крест <strong>{{.Chart.HumanDesign.Cross}}</strong> · Дизайн (−88°): {{.Chart.HumanDesign.DesignTime.Format "2006-01-02 15:04 UTC"}}</div>
+                      <div class="table-wrap">
+                        <table>
+                          <thead><tr><th>Тело</th><th>Личность</th><th>Дизайн (−88°)</th></tr></thead>
+                          <tbody>
+                            {{range $i, $pg := .Chart.HumanDesign.Personality}}
+                              {{$dg := index $.Chart.HumanDesign.Design $i}}
+                              <tr>
+                                <td>{{$pg.Symbol}} {{$pg.Body}}</td>
+                                <td><strong>{{$pg.Gate}}.{{$pg.Line}}</strong></td>
+                                <td><strong>{{$dg.Gate}}.{{$dg.Line}}</strong></td>
+                              </tr>
+                            {{end}}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  {{end}}
                   {{if .Chart.Patterns}}
                     <div class="table-wrap" style="margin-bottom: 12px;">
                       <table>
@@ -838,6 +900,22 @@
                             <tr>
                               <td><span class="badge">{{.Name}}</span></td>
                               <td style="white-space: normal;">{{range $i, $pt := .Points}}{{if $i}}, {{end}}{{$pt}}{{end}}</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                  {{if .Chart.DeclinationAspects}}
+                    <div class="table-wrap" style="margin-bottom: 12px;">
+                      <table>
+                        <thead><tr><th>Склонение (Параллели)</th><th>Тип</th><th>Орбис</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.DeclinationAspects}}
+                            <tr>
+                              <td>{{.BodyA}} — {{.BodyB}}</td>
+                              <td>{{.Type}}</td>
+                              <td>{{printf "%.2f" .Orb}}°</td>
                             </tr>
                           {{end}}
                         </tbody>
@@ -884,66 +962,6 @@
                 </div>
               {{end}}
             </div>
-            {{if $.Form.ShowStructure}}
-              {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
-                <div class="card">
-                  <div class="card-head">
-                    <h3>Структура карты: фигуры, звёзды, традиция</h3>
-                  </div>
-                  {{if .Chart.Traditional}}
-                    <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); line-height: 1.5;">
-                      Секта: <strong style="color: var(--text);">{{.Chart.Traditional.Sect}}</strong> ·
-                      Луна: <strong style="color: var(--text);">{{.Chart.Traditional.MoonPhase}}</strong> ({{printf "%.0f" .Chart.Traditional.MoonIllumPct}}%, {{.Chart.Traditional.LunarDay}}-й день) ·
-                      Фортуна: <strong style="color: var(--text);">{{printf "%.1f" .Chart.Traditional.FortuneDegree}}° {{.Chart.Traditional.FortuneSign}}</strong> ·
-                      Профекция ({{.Chart.Traditional.ProfectionAge}} лет): <strong style="color: var(--text);">{{.Chart.Traditional.ProfectionHouse}}-й дом ({{.Chart.Traditional.ProfectionLord}})</strong>
-                    </p>
-                  {{end}}
-                  {{if .Chart.Hemispheres}}
-                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
-                      Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·
-                      <strong style="color: var(--text);">Север {{.Chart.Hemispheres.North}}</strong> / <strong style="color: var(--text);">Юг {{.Chart.Hemispheres.South}}</strong>
-                    </p>
-                  {{end}}
-                  {{if .Chart.Shape}}
-                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
-                      Форма (Джонс): <strong style="color: var(--text);">{{.Chart.Shape.Name}}</strong> · Ведущая: <strong style="color: var(--text);">{{.Chart.Shape.Leading}}</strong>{{if .Chart.Shape.Handle}} · Ручка: <strong style="color: var(--text);">{{.Chart.Shape.Handle}}</strong>{{end}}
-                      {{if .Chart.DominantPlanets}} · Доминанты: {{range $i, $dp := .Chart.DominantPlanets}}{{if $i}}, {{end}}<strong style="color: var(--text);">{{$dp.Symbol}} {{$dp.Name}}</strong> ({{printf "%.1f" $dp.Score}}){{end}}{{end}}
-                    </p>
-                  {{end}}
-                  {{if .Chart.Patterns}}
-                    <div class="table-wrap" style="margin-bottom: 12px;">
-                      <table>
-                        <thead><tr><th>Фигура аспектов</th><th>Точки</th></tr></thead>
-                        <tbody>
-                          {{range .Chart.Patterns}}
-                            <tr>
-                              <td><span class="badge">{{.Name}}</span></td>
-                              <td style="white-space: normal;">{{range $i, $pt := .Points}}{{if $i}}, {{end}}{{$pt}}{{end}}</td>
-                            </tr>
-                          {{end}}
-                        </tbody>
-                      </table>
-                    </div>
-                  {{end}}
-                  {{if .Chart.Stars}}
-                    <div class="table-wrap">
-                      <table>
-                        <thead><tr><th>Звезда</th><th>Планета</th><th>Орбис</th></tr></thead>
-                        <tbody>
-                          {{range .Chart.Stars}}
-                            <tr>
-                              <td>{{.StarNameRu}} ({{.StarName}})</td>
-                              <td>{{.BodySymbol}} {{.Body}}</td>
-                              <td>{{printf "%.2f" .Orb}}°</td>
-                            </tr>
-                          {{end}}
-                        </tbody>
-                      </table>
-                    </div>
-                  {{end}}
-                </div>
-              {{end}}
-            {{end}}
           </div>
         {{end}}
       </section>

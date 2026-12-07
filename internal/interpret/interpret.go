@@ -63,6 +63,11 @@ var bodyRoles = map[string]string{
 	"lilith":     "точка искушений, крайностей и скрытых страхов, требующая осознанности и меры",
 	"selena":     "светлый ориентир, нравственная опора, внутренняя чистота и защита",
 	"north_node": "вектор эволюции, новые жизненные задачи и качества, которые важно нарабатывать",
+	"chiron":     "«раненый целитель», точка глубинного опыта, мудрости и моста между противоположностями",
+	"ceres":      "забота, питание, материнская поддержка, цикличность труда и урожая",
+	"pallas":     "стратегический интеллект, распознавание паттернов, мастерство и чувство справедливости",
+	"juno":       "партнёрские обязательства, верность, равноправие и формат союза",
+	"vesta":      "внутренний огонь, преданность призванию, концентрация и личная целостность",
 }
 
 var centerMeanings = map[string]string{
@@ -190,6 +195,12 @@ func Build(res domain.ChartResult) Report {
 		}
 		if p.Retrograde {
 			line.WriteString(" Ретроградная (℞): энергия направлена внутрь, на переосмысление и нестандартный личный путь.")
+		}
+		if p.Stationary {
+			line.WriteString(" Стационарная (S): точка остановки перед разворотом — качество планеты звучит предельно концентрированно.")
+		}
+		if p.OutOfBounds {
+			line.WriteString(fmt.Sprintf(" Вне границ склонения (OOB, %+.1f°): нестандартное, яркое проявление за рамками обычных правил.", p.Declination))
 		}
 		bodyItems = append(bodyItems, line.String())
 	}
@@ -338,6 +349,33 @@ func Build(res domain.ChartResult) Report {
 			ds = append(ds, fmt.Sprintf("%s %s (%d%%)", s.Symbol, s.Sign, s.Percent))
 		}
 		structItems = append(structItems, "Доминантные знаки (Топ-3): "+strings.Join(ds, ", ")+".")
+	}
+	for _, mr := range res.MutualReceptions {
+		structItems = append(structItems, fmt.Sprintf("Взаимная рецепция: %s (%s) ⇄ %s (%s) — планеты поддерживают и усиливают друг друга по управлению.", mr.BodyA, mr.SignA, mr.BodyB, mr.SignB))
+	}
+	for _, da := range res.DeclinationAspects {
+		structItems = append(structItems, fmt.Sprintf("Аспект склонения (%s): %s — %s (орбис %.2f°) усиливает резонанс планет на уровне экваториальной высоты.", da.Type, da.BodyA, da.BodyB, da.Orb))
+	}
+	if res.Vedic != nil {
+		v := res.Vedic
+		structItems = append(structItems,
+			fmt.Sprintf("Джйотиш — Накшатра Луны: %s (пада %d, управитель — %s).", v.MoonNakshatra, v.MoonPada, v.MoonLord),
+			fmt.Sprintf("Вимшоттари Даша: Махадаша %s (%s — %s), текущая Антардаша %s (до %s).", v.Mahadasha, v.MahadashaStart, v.MahadashaEnd, v.Antardasha, v.AntardashaEnd),
+		)
+		if v.AshtakootaMax > 0 {
+			structItems = append(structItems, fmt.Sprintf("Ведическая совместимость (Аштакута): %.1f из %.0f баллов — %s.", v.AshtakootaScore, v.AshtakootaMax, v.AshtakootaVerdict))
+		}
+	}
+	if res.HumanDesign != nil {
+		hd := res.HumanDesign
+		structItems = append(structItems,
+			fmt.Sprintf("Дизайн Человека — Профиль %s, Инкарнационный крест %s (расчёт Дизайна −88°: %s UTC).", hd.Profile, hd.Cross, hd.DesignTime.UTC().Format("2006-01-02 15:04")),
+		)
+		if len(hd.Personality) > 0 && len(hd.Design) > 0 {
+			structItems = append(structItems, fmt.Sprintf("Ключевые ворота Солнца/Земли: Личность %d.%d / %d.%d · Дизайн %d.%d / %d.%d.",
+				hd.Personality[0].Gate, hd.Personality[0].Line, hd.Personality[1].Gate, hd.Personality[1].Line,
+				hd.Design[0].Gate, hd.Design[0].Line, hd.Design[1].Gate, hd.Design[1].Line))
+		}
 	}
 	if len(structItems) > 0 {
 		sections = append(sections, Section{

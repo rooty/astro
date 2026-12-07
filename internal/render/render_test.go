@@ -51,4 +51,24 @@ func TestRenderers(t *testing.T) {
 	if !strings.Contains(md, "# Астрологический расчёт") || !strings.Contains(md, "## Положения небесных тел") {
 		t.Fatal("invalid Markdown output")
 	}
+
+	grid := RenderAspectGridSVG(res)
+	if !strings.HasPrefix(grid, "<svg") || !strings.Contains(grid, "aspect-grid-svg") {
+		t.Fatal("invalid aspect grid SVG output")
+	}
+
+	synAlg, _ := reg.Get("synastry")
+	partner := time.Date(1993, 8, 10, 12, 0, 0, 0, time.UTC)
+	synRes, err := synAlg.Calculate(domain.BirthInput{
+		Date:        time.Date(1990, 5, 20, 12, 0, 0, 0, time.UTC),
+		PartnerDate: &partner,
+		HasTime:     true,
+	})
+	if err != nil {
+		t.Fatalf("synastry failed: %v", err)
+	}
+	biwheel := RenderBiWheelSVG(synRes)
+	if !strings.HasPrefix(biwheel, "<svg") || !strings.Contains(biwheel, "biwheel-svg") {
+		t.Fatal("invalid bi-wheel SVG output")
+	}
 }

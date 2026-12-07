@@ -20,8 +20,8 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 28 {
-		t.Fatalf("expected 28 algorithms, got %d", len(list))
+	if len(list) != 31 {
+		t.Fatalf("expected 31 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
@@ -48,6 +48,10 @@ func TestRegistryAndAlgorithms(t *testing.T) {
 		if info.ID == "avestan_globa" {
 			if len(res.Positions) != 13 {
 				t.Fatalf("expected 13 positions for avestan_globa, got %d", len(res.Positions))
+			}
+		} else if info.ID == "tropical_asteroids" {
+			if len(res.Positions) != 15 {
+				t.Fatalf("expected 15 positions for tropical_asteroids, got %d", len(res.Positions))
 			}
 		} else if len(res.Positions) != 10 {
 			t.Fatalf("expected 10 positions for %s, got %d", info.ID, len(res.Positions))
@@ -195,5 +199,141 @@ func TestZeroDateError(t *testing.T) {
 	alg, _ := reg.Get("tropical_equal")
 	if _, err := alg.Calculate(domain.BirthInput{}); err == nil {
 		t.Fatal("expected error on zero birth date")
+	}
+}
+
+func TestDeclinationAndOOB(t *testing.T) {
+	// Summer solstice: Sun declination should be near +23.44 deg (within 23.5 deg, not OOB)
+	jdSolstice := astro.JulianDay(time.Date(2000, 6, 21, 1, 48, 0, 0, time.UTC))
+	coords := astro.ComputeGeocentricCoords(jdSolstice, true)
+	if math.Abs(coords["sun"].Declination-23.44) > 0.3 {
+		t.Fatalf("expected Sun declination ~+23.44 at solstice, got %f", coords["sun"].Declination)
+	}
+	if _, ok := coords["chiron"]; !ok {
+		t.Fatal("expected chiron in ComputeGeocentricCoords when includeAsteroids=true")
+	}
+
+	// Test ComputeDeclinationAspects
+	pos := []domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", Declination: 15.2},
+		{ID: "moon", Name: "Луна", Declination: 15.6},
+		{ID: "mars", Name: "Марс", Declination: -15.4},
+	}
+	da := ComputeDeclinationAspects(pos, 1.0)
+	if len(da) < 2 {
+		t.Fatalf("expected parallel and contra-parallel, got %+v", da)
+	}
+}
+
+func TestRarePatternsAndConjunctionFolding(t *testing.T) {
+	// Conjunction folding: Sun (0) + Mercury (2) conjunct at vertex 0 of Grand Trine (0, 120, 240)
+	foldedPos := []domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", Longitude: 0},
+		{ID: "mercury", Name: "Меркурий", Longitude: 2},
+		{ID: "moon", Name: "Луна", Longitude: 120},
+		{ID: "jupiter", Name: "Юпитер", Longitude: 240},
+	}
+	foldedPatterns := DetectAspectPatterns(foldedPos)
+	trineCount := 0
+	for _, p := range foldedPatterns {
+		if p.Code == "grand_trine" {
+			trineCount++
+		}
+	}
+	if trineCount != 1 {
+		t.Fatalf("expected 1 folded grand_trine, got %d (%+v)", trineCount, foldedPatterns)
+	}
+
+	// Cradle: 0, 60, 120, 180
+	cradlePos := []domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", Longitude: 0},
+		{ID: "moon", Name: "Луна", Longitude: 60},
+		{ID: "venus", Name: "Венера", Longitude: 120},
+		{ID: "mars", Name: "Марс", Longitude: 180},
+	}
+	hasCradle := false
+	for _, p := range DetectAspectPatterns(cradlePos) {
+		if p.Code == "cradle" {
+			hasCradle = true
+		}
+	}
+	if !hasCradle {
+		t.Fatal("expected cradle pattern for 0, 60, 120, 180")
+	}
+
+	// Grand Sextile: 0, 60, 120, 180, 240, 300
+	sextilePos := []domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", Longitude: 0},
+		{ID: "moon", Name: "Луна", Longitude: 60},
+		{ID: "mercury", Name: "Меркурий", Longitude: 120},
+		{ID: "venus", Name: "Венера", Longitude: 180},
+		{ID: "mars", Name: "Марс", Longitude: 240},
+		{ID: "jupiter", Name: "Юпитер", Longitude: 300},
+	}
+	hasGS := false
+	for _, p := range DetectAspectPatterns(sextilePos) {
+		if p.Code == "grand_sextile" {
+			hasGS = true
+		}
+	}
+	if !hasGS {
+		t.Fatal("expected grand_sextile pattern")
+	}
+
+	// Grand Quintile: 0, 72, 144, 216, 288
+	quintPos := []domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", Longitude: 0},
+		{ID: "moon", Name: "Луна", Longitude: 72},
+		{ID: "mercury", Name: "Меркурий", Longitude: 144},
+		{ID: "venus", Name: "Венера", Longitude: 216},
+		{ID: "mars", Name: "Марс", Longitude: 288},
+	}
+	hasGQ := false
+	for _, p := range DetectAspectPatterns(quintPos) {
+		if p.Code == "grand_quintile" {
+			hasGQ = true
+		}
+	}
+	if !hasGQ {
+		t.Fatal("expected grand_quintile pattern")
+	}
+}
+
+func TestMutualReceptionsVedicAndHumanDesign(t *testing.T) {
+	// Mutual reception: Sun in Aries (0) + Mars in Leo (4)
+	mr := ComputeMutualReceptions([]domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", SignIndex: 0, SignName: "Овен"},
+		{ID: "mars", Name: "Марс", SignIndex: 4, SignName: "Лев"},
+	})
+	if len(mr) != 1 {
+		t.Fatalf("expected 1 mutual reception, got %+v", mr)
+	}
+
+	// Vedic: Nakshatra, Vimshottari Dasha, Ashtakoota
+	birth := time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC)
+	ev := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	partner := time.Date(1994, 3, 8, 15, 0, 0, 0, time.UTC)
+	v := ComputeVedicInfo(birth, ev, &partner)
+	if v == nil || v.MoonNakshatra == "" || v.Mahadasha == "" || v.Antardasha == "" {
+		t.Fatalf("expected VedicInfo populated, got %+v", v)
+	}
+	if v.AshtakootaMax != 36 || len(v.Kootas) != 8 || v.AshtakootaScore < 0 || v.AshtakootaScore > 36 {
+		t.Fatalf("unexpected Ashtakoota result: %+v", v)
+	}
+
+	// Human Design: Gate 25 spans 0° Aries; Design Sun is 88° earlier than Birth Sun
+	g0, l0 := GateAndLine(0.0)
+	if g0 != 25 || l0 < 1 || l0 > 6 {
+		t.Fatalf("expected Gate 25 at 0° Aries, got %d.%d", g0, l0)
+	}
+	hd := ComputeHumanDesign(birth)
+	if hd == nil || len(hd.Personality) != 13 || len(hd.Design) != 13 {
+		t.Fatalf("expected 13 Personality and 13 Design gates, got %+v", hd)
+	}
+	bSun := astro.ComputeTropicalLongitudes(astro.JulianDay(birth))["sun"]
+	dSun := astro.ComputeTropicalLongitudes(astro.JulianDay(hd.DesignTime))["sun"]
+	arc := astro.NormalizeDeg(bSun - dSun)
+	if math.Abs(arc-88.0) > 0.05 {
+		t.Fatalf("expected 88.0 deg solar arc for DesignTime, got %f", arc)
 	}
 }
