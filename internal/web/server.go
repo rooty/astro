@@ -59,6 +59,7 @@ func NewServer(reg *algorithms.Registry, authMgr ...*auth.Manager) (*Server, err
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", s.handleIndex)
+	mux.HandleFunc("GET /guide", s.handleGuide)
 	mux.HandleFunc("POST /profiles", s.handleCreateProfile)
 	mux.HandleFunc("POST /profiles/base", s.handleUpdateProfileBase)
 	mux.HandleFunc("POST /calculations/delete", s.handleDeleteCalculation)
@@ -518,6 +519,30 @@ func (s *Server) renderPage(w http.ResponseWriter, status int, data pageData) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_ = s.tmpl.ExecuteTemplate(w, "index.html", data)
+}
+
+type guidePageData struct {
+	Version          string
+	Algorithms       []domain.AlgorithmInfo
+	SampleWheelSVG   template.HTML
+	SampleBalanceSVG template.HTML
+}
+
+func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
+	alg, _ := s.registry.Get("tropical_placidus")
+	sampleRes, _ := alg.Calculate(domain.BirthInput{
+		Date:      time.Date(1992, 7, 14, 6, 30, 0, 0, time.UTC),
+		HasTime:   true,
+		Latitude:  55.7558,
+		Longitude: 37.6173,
+	})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = s.tmpl.ExecuteTemplate(w, "guide.html", guidePageData{
+		Version:          version.Version,
+		Algorithms:       s.registry.List(),
+		SampleWheelSVG:   template.HTML(render.RenderWheelSVG(sampleRes)),
+		SampleBalanceSVG: template.HTML(render.RenderBalanceSVG(sampleRes)),
+	})
 }
 
 func (s *Server) handleShareCalculation(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Справка и возможности — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --table-stripe: rgba(30, 41, 59, 0.45);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --table-stripe: #f1f5f9;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2;
+      --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7;
+      --surface-2: #efe6d5;
+      --border: #d4c4a8;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #9a5b13;
+      --accent-2: #b45309;
+      --table-stripe: #f5ecdc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.65rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 1.2rem; color: var(--accent); }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .export-link, .btn-secondary {
+      color: var(--accent);
+      background: var(--surface-2);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .export-link:hover, .btn-secondary:hover { border-color: var(--accent); }
+    .astro-svg { width: 100%; height: auto; display: block; }
+    :root[data-theme="light"] .astro-svg .svg-bg { fill: #f8fafc; }
+    :root[data-theme="light"] .astro-svg .svg-inner-bg { fill: #ffffff; }
+    :root[data-theme="light"] .astro-svg .svg-ring { stroke: #cbd5e1; }
+    :root[data-theme="light"] .astro-svg .svg-sector { fill-opacity: 0.16; stroke: #cbd5e1; }
+    :root[data-theme="light"] .astro-svg .svg-sign { fill: #0f172a; }
+    :root[data-theme="light"] .astro-svg .svg-planet-bg { fill: #ffffff; stroke: #0284c7; }
+    :root[data-theme="light"] .astro-svg .svg-planet-text { fill: #0f172a; }
+    :root[data-theme="light"] .astro-svg .svg-tick { stroke: #64748b; }
+    :root[data-theme="light"] .astro-svg .svg-label { fill: #0f172a; }
+    :root[data-theme="light"] .astro-svg .svg-muted { fill: #475569; }
+    :root[data-theme="light"] .astro-svg .svg-bar-track { fill: #e2e8f0; }
+    :root[data-theme="classic"] .astro-svg .svg-bg { fill: #fffdf7; }
+    :root[data-theme="classic"] .astro-svg .svg-inner-bg { fill: #faf4e8; }
+    :root[data-theme="classic"] .astro-svg .svg-ring { stroke: #cbb899; }
+    :root[data-theme="classic"] .astro-svg .svg-sector { fill-opacity: 0.14; stroke: #cbb899; }
+    :root[data-theme="classic"] .astro-svg .svg-sign { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-planet-bg { fill: #fffdf7; stroke: #9a5b13; }
+    :root[data-theme="classic"] .astro-svg .svg-planet-text { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-tick { stroke: #7c6750; }
+    :root[data-theme="classic"] .astro-svg .svg-label { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-muted { fill: #6b5842; }
+    :root[data-theme="classic"] .astro-svg .svg-bar-track { fill: #e7dcc8; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    thead th { background: var(--surface-2); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    tbody tr:nth-child(even) { background: var(--table-stripe); }
+    .legend-dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+    ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Справка и возможности сервиса</h1>
+        <p>Что умеет рассчитывать Astro Service, как читать графики и как работать с базой профилей.</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span class="badge">{{.Version}}</span>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+        <a class="export-link" href="/">← Вернуться к расчётам</a>
+      </div>
+    </header>
+
+    <div class="panel">
+      <h2>Быстрый старт: как пользоваться</h2>
+      <ol class="steps">
+        <li><strong>Создайте пользователя (профиль)</strong> и заполните его базу один раз: дату/время рождения в 24-часовом формате <code>ЧЧ:ММ</code> и город (координаты и часовой пояс подставятся автоматически, либо отметьте <em>«Время рождения неизвестно»</em>).</li>
+        <li><strong>Выбирайте любые алгоритмы</strong> без повторного ввода данных — все расчёты автоматически сохраняются в историю пользователя.</li>
+        <li><strong>Для прогнозов и совместимости</strong> укажите <em>«Дату события»</em> (Транзиты, Дирекции, Прогрессии, Соляр, Лунар) или <em>«Партнёра»</em> (Синастрия, Композит, Карта Дэвисона) — сервис покажет <strong>две карты рядом</strong>.</li>
+        <li><strong>Делитесь и экспортируйте:</strong> в истории расчётов нажмите <em>«Поделиться»</em> для публичной ссылки <code>/share/...</code>, либо скачайте <code>SVG</code>, <code>CSV</code> или <code>Markdown (для AI)</code>.</li>
+      </ol>
+    </div>
+
+    <div class="panel">
+      <h2>Примеры графиков (живой предпросмотр в текущей теме)</h2>
+      <div class="grid-2">
+        <div>
+          <h3 style="margin: 0 0 10px; font-size: 1rem;">Натальное колесо с домами и осями</h3>
+          {{.SampleWheelSVG}}
+        </div>
+        <div>
+          <h3 style="margin: 0 0 10px; font-size: 1rem;">Баланс стихий и модальностей</h3>
+          {{.SampleBalanceSVG}}
+          <div style="margin-top: 16px; font-size: 0.9rem; color: var(--muted);">
+            <p style="margin: 0 0 8px;"><strong style="color: var(--text);">Обозначения на колесе:</strong></p>
+            <div><span class="legend-dot" style="background: #38bdf8;"></span> Голубые линии — гармоничные аспекты (Соединение 0°, Секстиль 60°, Тригон 120°)</div>
+            <div><span class="legend-dot" style="background: #fb7185;"></span> Коралловые линии — напряжённые аспекты (Квадрат 90°, Оппозиция 180°)</div>
+            <div><span class="legend-dot" style="background: #34d399;"></span> Изумрудные линии — творческие аспекты (Квинтиль 72°, Биквинтиль 144°)</div>
+            <div><span class="legend-dot" style="background: #c084fc;"></span> Сиреневые линии — кармические аспекты (Нонагон 40°, Бинонагон 80°)</div>
+            <div style="margin-top: 6px;"><strong style="color: #fb7185;">℞</strong> — ретроградная планета · <strong>ASC / MC / DSC / IC</strong> — угловые оси домов</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Доступные алгоритмы расчёта ({{len .Algorithms}})</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Название алгоритма</th>
+              <th>ID (для API)</th>
+              <th>Что рассчитывает</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Algorithms}}
+              <tr>
+                <td><strong>{{.Name}}</strong></td>
+                <td><code>{{.ID}}</code></td>
+                <td>{{.Description}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Дополнительный структурный анализ и расшифровка</h2>
+      <ul style="margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.93rem;">
+        <li><strong>Фигуры аспектов:</strong> Большой трин, Т-квадрат, Большой крест, Воздушный змей, Йод (Перст судьбы), Мистический прямоугольник, Стеллиумы.</li>
+        <li><strong>Неподвижные звёзды:</strong> соединения планет (орбис 1.5°) с 24 ярчайшими звёздами (Регул, Алголь, Сириус, Спика, Антарес, Альдебаран, Вега и др.) с поправкой на прецессию.</li>
+        <li><strong>Традиционные техники:</strong> Секта карты (Дневная/Ночная), Фаза Луны и лунный день, Жребий (Колесо) Фортуны, Годовые профекции (дом и владыка года).</li>
+        <li><strong>Структура по Джонсу и доминанты:</strong> Форма карты (Сгусток, Чаша, Ведро, Локомотив, Качели, Брызги, Веер), Топ-3 доминантных планет и Топ-3 знаков, полусферы Восток/Запад и Север/Юг.</li>
+      </ul>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-toggle');
+      const themes = ['dark', 'light', 'classic'];
+      const labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function sync() {
+        if (!btn) return;
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        btn.textContent = labels[cur] || labels.dark;
+      }
+      sync();
+      if (btn) {
+        btn.addEventListener('click', function () {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          const idx = themes.indexOf(cur);
+          const next = themes[(idx + 1) % themes.length];
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('astro_theme', next); } catch (e) {}
+          sync();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

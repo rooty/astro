@@ -101,6 +101,14 @@ func TestWebRoutes(t *testing.T) {
 		t.Fatalf("unexpected /api/cities response: %d %s", recCities.Code, recCities.Body.String())
 	}
 
+	// 5b. Guide page
+	reqGuide := httptest.NewRequest(http.MethodGet, "/guide", nil)
+	recGuide := httptest.NewRecorder()
+	handler.ServeHTTP(recGuide, reqGuide)
+	if recGuide.Code != http.StatusOK || !strings.Contains(recGuide.Body.String(), "tropical_placidus") || !strings.Contains(recGuide.Body.String(), "<svg") {
+		t.Fatalf("unexpected /guide response: %d", recGuide.Code)
+	}
+
 	// 6. Unknown algorithm returns 400
 	reqBad := httptest.NewRequest(http.MethodGet, "/?algo=nonexistent", nil)
 	recBad := httptest.NewRecorder()
