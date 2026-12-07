@@ -287,6 +287,28 @@ func Build(res domain.ChartResult) Report {
 		})
 	}
 
+	// 7. Aspect Patterns, Fixed Stars & Hemispheres
+	var structItems []string
+	for _, pat := range res.Patterns {
+		structItems = append(structItems, fmt.Sprintf("Фигура «%s» (%s): %s", pat.Name, strings.Join(pat.Points, ", "), pat.Description))
+	}
+	for _, st := range res.Stars {
+		structItems = append(structItems, fmt.Sprintf("Звезда %s (%s, %.2f°) в соединении с %s %s (орбис %.2f°) — усиливает яркость и судьбоносность проявления этой планеты.", st.StarNameRu, st.StarName, st.Longitude, st.BodySymbol, st.Body, st.Orb))
+	}
+	if res.Hemispheres != nil {
+		h := res.Hemispheres
+		structItems = append(structItems, fmt.Sprintf(
+			"Полусферы: Восточная (личная инициатива) — %d, Западная (партнёрство и среда) — %d; Северная (внутренний мир) — %d, Южная (социальная реализация) — %d.",
+			h.East, h.West, h.North, h.South,
+		))
+	}
+	if len(structItems) > 0 {
+		sections = append(sections, Section{
+			Title: "7. Структура карты: фигуры, звёзды и полусферы",
+			Items: structItems,
+		})
+	}
+
 	headline := fmt.Sprintf("Подробная интерпретация (%s)", res.AlgorithmName)
 	return Report{
 		Headline: headline,

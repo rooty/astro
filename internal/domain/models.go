@@ -73,6 +73,32 @@ type DispositorLink struct {
 	InCenter    bool   `json:"in_center"`
 }
 
+// AspectPattern describes a geometric aspect configuration (Grand Trine, T-Square, Yod, etc.).
+type AspectPattern struct {
+	Code        string   `json:"code"`
+	Name        string   `json:"name"`
+	Points      []string `json:"points"`
+	Description string   `json:"description"`
+}
+
+// StarHit describes a conjunction between a celestial body and a bright fixed star.
+type StarHit struct {
+	StarName   string  `json:"star_name"`
+	StarNameRu string  `json:"star_name_ru"`
+	Body       string  `json:"body"`
+	BodySymbol string  `json:"body_symbol"`
+	Orb        float64 `json:"orb"`
+	Longitude  float64 `json:"longitude"`
+}
+
+// HemisphereSummary holds planet distribution across chart hemispheres.
+type HemisphereSummary struct {
+	East  int `json:"east"`
+	West  int `json:"west"`
+	North int `json:"north"`
+	South int `json:"south"`
+}
+
 // BalanceEntry holds counts and percentages for a category.
 type BalanceEntry struct {
 	Label   string  `json:"label"`
@@ -93,9 +119,12 @@ type ChartResult struct {
 	Aspects        []Aspect         `json:"aspects"`
 	NatalPositions []PlanetPosition `json:"natal_positions,omitempty"`
 	NatalAspects   []Aspect         `json:"natal_aspects,omitempty"`
-	Elements       []BalanceEntry   `json:"elements"`
-	Modalities    []BalanceEntry   `json:"modalities"`
-	Dispositors   []DispositorLink `json:"dispositors,omitempty"`
+	Elements       []BalanceEntry     `json:"elements"`
+	Modalities     []BalanceEntry     `json:"modalities"`
+	Dispositors    []DispositorLink   `json:"dispositors,omitempty"`
+	Patterns       []AspectPattern    `json:"patterns,omitempty"`
+	Stars          []StarHit          `json:"stars,omitempty"`
+	Hemispheres    *HemisphereSummary `json:"hemispheres,omitempty"`
 }
 
 // AlgorithmInfo describes a selectable calculation algorithm.
@@ -114,4 +143,5 @@ const (
 	ReportPositions   ReportType = "positions"
 	ReportAspects     ReportType = "aspects"
 	ReportDispositors ReportType = "dispositors"
+	ReportStructure   ReportType = "structure"
 )

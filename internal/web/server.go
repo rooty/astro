@@ -105,6 +105,7 @@ type formState struct {
 	ShowPositions   bool
 	ShowAspects     bool
 	ShowDispositors bool
+	ShowStructure   bool
 	ShowInterpret   bool
 }
 
@@ -212,9 +213,9 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reports := q["reports"]
-	showWheel, showBalance, showPositions, showAspects, showDispositors, showInterpret := true, true, true, true, true, true
+	showWheel, showBalance, showPositions, showAspects, showDispositors, showStructure, showInterpret := true, true, true, true, true, true, true
 	if len(reports) > 0 {
-		showWheel, showBalance, showPositions, showAspects, showDispositors, showInterpret = false, false, false, false, false, false
+		showWheel, showBalance, showPositions, showAspects, showDispositors, showStructure, showInterpret = false, false, false, false, false, false, false
 		for _, rep := range reports {
 			switch rep {
 			case "wheel":
@@ -227,6 +228,8 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 				showAspects = true
 			case "dispositors":
 				showDispositors = true
+			case "structure":
+				showStructure = true
 			case "interpret":
 				showInterpret = true
 			}
@@ -258,6 +261,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			ShowPositions:   showPositions,
 			ShowAspects:     showAspects,
 			ShowDispositors: showDispositors,
+			ShowStructure:   showStructure,
 			ShowInterpret:   showInterpret,
 		},
 	}

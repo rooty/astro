@@ -383,6 +383,70 @@ func FindSolarReturn(natalSunLon float64, approxTime time.Time) time.Time {
 	return t
 }
 
+// FindLunarReturn finds the exact UTC time near approxTime when the Moon returns to natalMoonLon.
+func FindLunarReturn(natalMoonLon float64, approxTime time.Time) time.Time {
+	t := approxTime.UTC()
+	for iter := 0; iter < 12; iter++ {
+		jd := JulianDay(t)
+		moonLon := ComputeTropicalLongitudes(jd)["moon"]
+		diff := natalMoonLon - moonLon
+		for diff > 180 {
+			diff -= 360
+		}
+		for diff <= -180 {
+			diff += 360
+		}
+		if math.Abs(diff) < 1e-4 {
+			break
+		}
+		// Moon moves ~13.176358 deg per day
+		deltaHours := (diff / 13.176358) * 24.0
+		t = t.Add(time.Duration(deltaHours * float64(time.Hour)))
+	}
+	return t
+}
+
+// FixedStar represents a bright fixed star with its J2000 tropical ecliptic longitude.
+type FixedStar struct {
+	Name   string
+	NameRu string
+	LonJ2K float64
+}
+
+// BrightStars lists 24 classical fixed stars with J2000.0 tropical longitudes.
+var BrightStars = []FixedStar{
+	{Name: "Alpheratz", NameRu: "Альферац", LonJ2K: 14.31},
+	{Name: "Algol", NameRu: "Алголь", LonJ2K: 56.17},
+	{Name: "Alcyone", NameRu: "Альциона (Плеяды)", LonJ2K: 60.00},
+	{Name: "Aldebaran", NameRu: "Альдебаран", LonJ2K: 69.79},
+	{Name: "Rigel", NameRu: "Ригель", LonJ2K: 76.83},
+	{Name: "Capella", NameRu: "Капелла", LonJ2K: 81.86},
+	{Name: "Betelgeuse", NameRu: "Бетельгейзе", LonJ2K: 88.75},
+	{Name: "Sirius", NameRu: "Сириус", LonJ2K: 104.08},
+	{Name: "Castor", NameRu: "Кастор", LonJ2K: 110.24},
+	{Name: "Pollux", NameRu: "Поллукс", LonJ2K: 113.22},
+	{Name: "Procyon", NameRu: "Процион", LonJ2K: 115.79},
+	{Name: "Regulus", NameRu: "Регул", LonJ2K: 149.83},
+	{Name: "Denebola", NameRu: "Денебола", LonJ2K: 171.62},
+	{Name: "Spica", NameRu: "Спика", LonJ2K: 203.84},
+	{Name: "Arcturus", NameRu: "Арктур", LonJ2K: 204.23},
+	{Name: "Alphecca", NameRu: "Альфекка", LonJ2K: 222.27},
+	{Name: "Antares", NameRu: "Антарес", LonJ2K: 249.76},
+	{Name: "Vega", NameRu: "Вега", LonJ2K: 285.32},
+	{Name: "Altair", NameRu: "Альтаир", LonJ2K: 301.77},
+	{Name: "Deneb Algedi", NameRu: "Денеб Альгеди", LonJ2K: 323.54},
+	{Name: "Sadalsuud", NameRu: "Садальсууд", LonJ2K: 323.39},
+	{Name: "Fomalhaut", NameRu: "Фомальгаут", LonJ2K: 333.86},
+	{Name: "Deneb", NameRu: "Денеб", LonJ2K: 335.33},
+	{Name: "Scheat", NameRu: "Шеат", LonJ2K: 359.37},
+}
+
+// StarLongitude returns the precessed tropical longitude of a fixed star for Julian Day jd.
+func StarLongitude(s FixedStar, jd float64) float64 {
+	yearsFromJ2000 := (jd - 2451545.0) / 365.25
+	return NormalizeDeg(s.LonJ2K + yearsFromJ2000*(50.29/3600.0))
+}
+
 func helioToEcliptic(el orbitalElements, d float64) (float64, float64) {
 	xh, yh := helioXYZ(el, d)
 	return NormalizeDeg(math.Atan2(yh, xh) * rad2deg), math.Sqrt(xh*xh + yh*yh)

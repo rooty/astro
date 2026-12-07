@@ -409,6 +409,52 @@
           <div style="display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem;">
             <span>{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</span>
             <a class="export-link" href="/auth/logout">Выйти</a>
+            {{if $.Form.ShowStructure}}
+              {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+                  </div>
+                  {{if .Chart.Hemispheres}}
+                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
+                      Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·
+                      <strong style="color: var(--text);">Север {{.Chart.Hemispheres.North}}</strong> / <strong style="color: var(--text);">Юг {{.Chart.Hemispheres.South}}</strong>
+                    </p>
+                  {{end}}
+                  {{if .Chart.Patterns}}
+                    <div class="table-wrap" style="margin-bottom: 12px;">
+                      <table>
+                        <thead><tr><th>Фигура аспектов</th><th>Точки</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.Patterns}}
+                            <tr>
+                              <td><span class="badge">{{.Name}}</span></td>
+                              <td style="white-space: normal;">{{range $i, $pt := .Points}}{{if $i}}, {{end}}{{$pt}}{{end}}</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                  {{if .Chart.Stars}}
+                    <div class="table-wrap">
+                      <table>
+                        <thead><tr><th>Звезда</th><th>Планета</th><th>Орбис</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.Stars}}
+                            <tr>
+                              <td>{{.StarNameRu}} ({{.StarName}})</td>
+                              <td>{{.BodySymbol}} {{.Body}}</td>
+                              <td>{{printf "%.2f" .Orb}}°</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                </div>
+              {{end}}
+            {{end}}
           </div>
         {{end}}
       </div>
@@ -579,6 +625,7 @@
         <label class="check-item"><input type="checkbox" name="reports" value="positions" {{if .Form.ShowPositions}}checked{{end}} /> Таблица: Положения и афетика</label>
         <label class="check-item"><input type="checkbox" name="reports" value="aspects" {{if .Form.ShowAspects}}checked{{end}} /> Таблица: Аспекты</label>
         <label class="check-item"><input type="checkbox" name="reports" value="dispositors" {{if .Form.ShowDispositors}}checked{{end}} /> Таблица: Формула души (диспозиторы)</label>
+        <label class="check-item"><input type="checkbox" name="reports" value="structure" {{if .Form.ShowStructure}}checked{{end}} /> Структура (фигуры, звёзды, полусферы)</label>
         <label class="check-item"><input type="checkbox" name="reports" value="interpret" {{if .Form.ShowInterpret}}checked{{end}} /> Расшифровка расчёта</label>
         <label class="check-item"><input type="checkbox" name="time_unknown" value="1" {{if .Form.TimeUnknown}}checked{{end}} /> Время рождения неизвестно</label>
       </div>
@@ -798,6 +845,52 @@
                 </div>
               </div>
             {{end}}
+            {{if $.Form.ShowStructure}}
+              {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+                  </div>
+                  {{if .Chart.Hemispheres}}
+                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
+                      Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·
+                      <strong style="color: var(--text);">Север {{.Chart.Hemispheres.North}}</strong> / <strong style="color: var(--text);">Юг {{.Chart.Hemispheres.South}}</strong>
+                    </p>
+                  {{end}}
+                  {{if .Chart.Patterns}}
+                    <div class="table-wrap" style="margin-bottom: 12px;">
+                      <table>
+                        <thead><tr><th>Фигура аспектов</th><th>Точки</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.Patterns}}
+                            <tr>
+                              <td><span class="badge">{{.Name}}</span></td>
+                              <td style="white-space: normal;">{{range $i, $pt := .Points}}{{if $i}}, {{end}}{{$pt}}{{end}}</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                  {{if .Chart.Stars}}
+                    <div class="table-wrap">
+                      <table>
+                        <thead><tr><th>Звезда</th><th>Планета</th><th>Орбис</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.Stars}}
+                            <tr>
+                              <td>{{.StarNameRu}} ({{.StarName}})</td>
+                              <td>{{.BodySymbol}} {{.Body}}</td>
+                              <td>{{printf "%.2f" .Orb}}°</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                </div>
+              {{end}}
+            {{end}}
           </div>
         {{end}}
 
@@ -819,6 +912,52 @@
                 </div>
               {{end}}
             </div>
+            {{if $.Form.ShowStructure}}
+              {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+                  </div>
+                  {{if .Chart.Hemispheres}}
+                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
+                      Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·
+                      <strong style="color: var(--text);">Север {{.Chart.Hemispheres.North}}</strong> / <strong style="color: var(--text);">Юг {{.Chart.Hemispheres.South}}</strong>
+                    </p>
+                  {{end}}
+                  {{if .Chart.Patterns}}
+                    <div class="table-wrap" style="margin-bottom: 12px;">
+                      <table>
+                        <thead><tr><th>Фигура аспектов</th><th>Точки</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.Patterns}}
+                            <tr>
+                              <td><span class="badge">{{.Name}}</span></td>
+                              <td style="white-space: normal;">{{range $i, $pt := .Points}}{{if $i}}, {{end}}{{$pt}}{{end}}</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                  {{if .Chart.Stars}}
+                    <div class="table-wrap">
+                      <table>
+                        <thead><tr><th>Звезда</th><th>Планета</th><th>Орбис</th></tr></thead>
+                        <tbody>
+                          {{range .Chart.Stars}}
+                            <tr>
+                              <td>{{.StarNameRu}} ({{.StarName}})</td>
+                              <td>{{.BodySymbol}} {{.Body}}</td>
+                              <td>{{printf "%.2f" .Orb}}°</td>
+                            </tr>
+                          {{end}}
+                        </tbody>
+                      </table>
+                    </div>
+                  {{end}}
+                </div>
+              {{end}}
+            {{end}}
           </div>
         {{end}}
       </section>

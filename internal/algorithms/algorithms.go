@@ -236,6 +236,24 @@ func NewRegistry() *Registry {
 			summary: "Синастрия (совместимость двух карт)",
 			opts:    calcOptions{Predictive: predSynastry, HouseMode: housePlacidus, OrbScale: 0.75},
 		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "lunar_return",
+				Name:        "Лунар (Лунное возвращение)",
+				Description: "Карта на точный момент возвращения Луны в натальный градус в месяц выбранного события.",
+			},
+			summary: "Лунар (карта лунного возвращения)",
+			opts:    calcOptions{Predictive: predLunarReturn, HouseMode: housePlacidus, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "relocation",
+				Name:        "Релокация (карта переезда)",
+				Description: "Натальное время рождения пересчитывается на выбранные координаты города — показывает сдвиг домов и ASC/MC при переезде.",
+			},
+			summary: "Карта релокации: натальные планеты в сетке домов нового города.",
+			opts:    calcOptions{HouseMode: housePlacidus, OrbScale: 1.0},
+		},
 	}
 
 	for _, alg := range builtins {
@@ -286,6 +304,7 @@ const (
 	predDirection
 	predProgression
 	predSolarReturn
+	predLunarReturn
 	predSynastry
 )
 
@@ -374,6 +393,11 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		approx := time.Date(eventTime.Year(), input.Date.UTC().Month(), input.Date.UTC().Day(), input.Date.UTC().Hour(), input.Date.UTC().Minute(), 0, 0, time.UTC)
 		calcTime = astro.FindSolarReturn(natalSunLon, approx)
 		summary = fmt.Sprintf("Соляр %d года: точное возвращение Солнца %s.", eventTime.Year(), calcTime.Format("2006-01-02 15:04 UTC"))
+	case predLunarReturn:
+		natalMoonLon := astro.ComputeTropicalLongitudes(natalJD)["moon"]
+		approx := time.Date(eventTime.Year(), eventTime.Month(), 15, 12, 0, 0, 0, time.UTC)
+		calcTime = astro.FindLunarReturn(natalMoonLon, approx)
+		summary = fmt.Sprintf("Лунар (%s): точное возвращение Луны %s.", eventTime.Format("2006-01"), calcTime.Format("2006-01-02 15:04 UTC"))
 	case predSynastry:
 		partnerTime := eventTime
 		if input.PartnerDate != nil && !input.PartnerDate.IsZero() {
@@ -551,6 +575,9 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	}
 	elements, modalities := computeBalances(positions)
 	dispositors := computeDispositors(positions)
+	patterns := DetectAspectPatterns(positions)
+	stars := FindStarConjunctions(jd, positions, 1.5)
+	hemispheres := ComputeHemispheres(positions)
 
 	return domain.ChartResult{
 		Input:          input,
@@ -567,6 +594,9 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		Elements:       elements,
 		Modalities:     modalities,
 		Dispositors:    dispositors,
+		Patterns:       patterns,
+		Stars:          stars,
+		Hemispheres:    hemispheres,
 	}, nil
 }
 

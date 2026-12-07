@@ -20,8 +20,8 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 23 {
-		t.Fatalf("expected 23 algorithms, got %d", len(list))
+	if len(list) != 25 {
+		t.Fatalf("expected 25 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
@@ -134,6 +134,44 @@ func TestRegistryAndAlgorithms(t *testing.T) {
 	}
 	if len(unknownRes.HouseCusps) != 0 || unknownRes.Positions[0].House != 0 {
 		t.Fatalf("expected no HouseCusps and House=0 when TimeUnknown=true")
+	}
+
+	// Verify Lunar Return has Moon at the same longitude as natal Moon
+	natalMoon := resMap["tropical_equal"].Positions[1].Longitude
+	lrMoon := resMap["lunar_return"].Positions[1].Longitude
+	lrDiff := math.Abs(astro.NormalizeDeg(lrMoon - natalMoon))
+	if lrDiff > 0.1 && math.Abs(lrDiff-360.0) > 0.1 {
+		t.Fatalf("expected lunar_return Moon to match natal Moon (%f), got %f", natalMoon, lrMoon)
+	}
+}
+
+func TestStructureDetectors(t *testing.T) {
+	// Synthetic Grand Trine (0, 120, 240) + T-Square (10, 190, 100)
+	pos := []domain.PlanetPosition{
+		{ID: "sun", Name: "Солнце", Symbol: "☉", Longitude: 0, House: 1},
+		{ID: "moon", Name: "Луна", Symbol: "☽", Longitude: 120, House: 5},
+		{ID: "jupiter", Name: "Юпитер", Symbol: "♃", Longitude: 240, House: 9},
+		{ID: "mars", Name: "Марс", Symbol: "♂", Longitude: 10, House: 1},
+		{ID: "saturn", Name: "Сатурн", Symbol: "♄", Longitude: 190, House: 7},
+		{ID: "uranus", Name: "Уран", Symbol: "♅", Longitude: 100, House: 4},
+	}
+	patterns := DetectAspectPatterns(pos)
+	hasTrine, hasTSquare := false, false
+	for _, p := range patterns {
+		if p.Code == "grand_trine" {
+			hasTrine = true
+		}
+		if p.Code == "t_square" {
+			hasTSquare = true
+		}
+	}
+	if !hasTrine || !hasTSquare {
+		t.Fatalf("expected grand_trine and t_square, got %+v", patterns)
+	}
+
+	hem := ComputeHemispheres(pos)
+	if hem == nil || hem.East+hem.West != 6 || hem.North+hem.South != 6 {
+		t.Fatalf("unexpected hemispheres: %+v", hem)
 	}
 }
 
