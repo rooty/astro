@@ -92,3 +92,45 @@ jobs:
             dist/*.zip
             dist/checksums.txt
           generate_release_notes: true
+
+  deploy:
+    name: Deploy to Linux Host
+    needs: [build, release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux binary artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: astro-service-linux-${{ secrets.DEPLOY_ARCH || 'amd64' }}
+          path: dist
+
+      - name: Deploy binary via SSH and restart systemd service
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_ARCH: ${{ secrets.DEPLOY_ARCH }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "Skipping deploy: set DEPLOY_HOST, DEPLOY_USER, and DEPLOY_SSH_KEY secrets to enable."
+            exit 0
+          fi
+
+          ARCH="${DEPLOY_ARCH:-amd64}"
+          PORT="${DEPLOY_PORT:-22}"
+          tar -xzf "dist/astro-service-linux-${ARCH}.tar.gz" -C dist
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          scp -i ~/.ssh/id_deploy -P "$PORT" -o StrictHostKeyChecking=accept-new \
+            "dist/astro-service-linux-${ARCH}" "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/astro-service.new"
+
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=accept-new \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "sudo install -m 0755 /tmp/astro-service.new /opt/astro-service/astro-service && rm -f /tmp/astro-service.new && sudo chown astro:astro /opt/astro-service/astro-service && sudo systemctl restart astro-service && sudo systemctl is-active --quiet astro-service"

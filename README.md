@@ -103,11 +103,17 @@ go run ./cmd/server
 ## CI/CD и сборка релизов
 
 - **[.github/workflows/ci.yml](.github/workflows/ci.yml)** — запускает `go test -count=1 -v ./...` и `go build ./...` на каждый `push` и `pull_request` в `main`.
-- **[.github/workflows/release.yml](.github/workflows/release.yml)** — собирает статические бинарники (`CGO_ENABLED=0`) для `linux`, `darwin` и `windows` (`amd64` / `arm64`) с `checksums.txt`.
-  - Для выпуска релиза создайте и отправьте тег вида `v*`:
+- **[.github/workflows/release.yml](.github/workflows/release.yml)** — собирает статические бинарники (`CGO_ENABLED=0`) для `linux`, `darwin` и `windows` (`amd64` / `arm64`) с `checksums.txt` и при наличии SSH-секретов автоматически деплоит на Linux-сервер.
+  - Для выпуска релиза и деплоя создайте и отправьте тег вида `v*`:
     ```bash
     git tag v0.1.0 && git push origin v0.1.0
     ```
+  - Секреты репозитория (**Settings → Secrets and variables → Actions**) для автодеплоя на Linux (`/opt/astro-service/astro-service` + `systemctl restart astro-service`):
+    - `DEPLOY_HOST` — IP или домен сервера
+    - `DEPLOY_USER` — SSH-пользователь (с правом `sudo` на `install`, `chown`, `systemctl restart astro-service`)
+    - `DEPLOY_SSH_KEY` — приватный SSH-ключ
+    - `DEPLOY_PORT` — SSH-порт (опционально, по умолчанию `22`)
+    - `DEPLOY_ARCH` — архитектура сервера (`amd64` или `arm64`, по умолчанию `amd64`)
 
 ---
 
