@@ -189,11 +189,21 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Вход — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
   <style>
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #020617; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
-    .card { background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 32px; max-width: 380px; width: 90%; text-align: center; }
+    :root { --bg: #020617; --card: #0f172a; --border: #334155; --text: #f8fafc; --muted: #94a3b8; }
+    :root[data-theme="light"] { --bg: #f8fafc; --card: #ffffff; --border: #cbd5e1; --text: #0f172a; --muted: #475569; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: center; min-height: 100vh; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 32px; max-width: 380px; width: 90%; text-align: center; }
     h1 { margin: 0 0 10px; font-size: 1.4rem; }
-    p { margin: 0 0 24px; color: #94a3b8; font-size: 0.92rem; }
+    p { margin: 0 0 24px; color: var(--muted); font-size: 0.92rem; }
     a.btn { display: inline-block; background: linear-gradient(135deg, #38bdf8, #818cf8); color: #020617; text-decoration: none; font-weight: 700; padding: 11px 22px; border-radius: 8px; }
     a.btn:hover { opacity: 0.92; }
   </style>

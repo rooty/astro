@@ -4,9 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Astro Service — Генератор астрологических графиков и таблиц</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
       --bg: #020617;
+      --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
       --surface: #0f172a;
       --surface-2: #1e293b;
       --border: #334155;
@@ -15,12 +24,34 @@
       --accent: #38bdf8;
       --accent-2: #818cf8;
       --danger: #f87171;
+      --algo-bg: rgba(56, 189, 248, 0.08);
+      --algo-text: #cbd5e1;
+      --harmonic-yes: #38bdf8;
+      --error-text: #fecaca;
+      --notice-text: #bbf7d0;
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --danger: #dc2626;
+      --algo-bg: rgba(2, 132, 199, 0.08);
+      --algo-text: #334155;
+      --harmonic-yes: #0284c7;
+      --error-text: #991b1b;
+      --notice-text: #166534;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      background: var(--bg-grad);
       color: var(--text);
       min-height: 100vh;
     }
@@ -113,16 +144,16 @@
     .algo-desc {
       margin-top: 12px;
       padding: 10px 14px;
-      background: rgba(56, 189, 248, 0.08);
+      background: var(--algo-bg);
       border-left: 3px solid var(--accent);
       border-radius: 6px;
       font-size: 0.88rem;
-      color: #cbd5e1;
+      color: var(--algo-text);
     }
     .error-box {
       background: rgba(248, 113, 113, 0.12);
       border: 1px solid var(--danger);
-      color: #fecaca;
+      color: var(--error-text);
       padding: 12px 16px;
       border-radius: 10px;
       margin-bottom: 20px;
@@ -130,7 +161,7 @@
     .notice-box {
       background: rgba(34, 197, 94, 0.12);
       border: 1px solid #22c55e;
-      color: #bbf7d0;
+      color: var(--notice-text);
       padding: 10px 16px;
       border-radius: 10px;
       margin-bottom: 20px;
@@ -258,8 +289,8 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
-    .harmonic-yes { color: #38bdf8; }
-    .harmonic-no { color: #f87171; }
+    .harmonic-yes { color: var(--harmonic-yes); }
+    .harmonic-no { color: var(--danger); }
     .city-wrap {
       position: relative;
     }
@@ -309,12 +340,15 @@
         <h1>Астрологический генератор графиков и таблиц</h1>
         <p>Расчёт на Go: выберите одну или несколько дат рождения, алгоритм построения и нужные представления.</p>
       </div>
-      {{if .User}}
-        <div style="display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem;">
-          <span>{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</span>
-          <a class="export-link" href="/auth/logout">Выйти</a>
-        </div>
-      {{end}}
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <button id="theme-toggle" class="btn-secondary" type="button" title="Переключить тему">🌙 Тёмная</button>
+        {{if .User}}
+          <div style="display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem;">
+            <span>{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</span>
+            <a class="export-link" href="/auth/logout">Выйти</a>
+          </div>
+        {{end}}
+      </div>
     </header>
 
     {{if .Error}}
@@ -675,6 +709,23 @@
   </div>
   <script>
     (function () {
+      const themeBtn = document.getElementById('theme-toggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        themeBtn.textContent = cur === 'light' ? '☀️ Светлая' : '🌙 Тёмная';
+      }
+      syncThemeBtn();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          const next = cur === 'light' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('astro_theme', next); } catch (e) {}
+          syncThemeBtn();
+        });
+      }
+
       const cityInput = document.getElementById('city');
       const dropdown = document.getElementById('city-dropdown');
       const latInput = document.getElementById('lat');
