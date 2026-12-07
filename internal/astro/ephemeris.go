@@ -359,6 +359,30 @@ func ComputeTropicalLongitudes(jd float64) map[string]float64 {
 	return out
 }
 
+// FindSolarReturn finds the exact UTC time near targetYear when the Sun returns to natalSunLon.
+func FindSolarReturn(natalSunLon float64, approxTime time.Time) time.Time {
+	t := approxTime.UTC()
+	for iter := 0; iter < 12; iter++ {
+		jd := JulianDay(t)
+		sunLon := ComputeTropicalLongitudes(jd)["sun"]
+		diff := natalSunLon - sunLon
+		// Normalize diff to (-180, 180]
+		for diff > 180 {
+			diff -= 360
+		}
+		for diff <= -180 {
+			diff += 360
+		}
+		if math.Abs(diff) < 1e-5 {
+			break
+		}
+		// Sun moves ~0.9856 deg per day
+		deltaHours := (diff / 0.985647) * 24.0
+		t = t.Add(time.Duration(deltaHours * float64(time.Hour)))
+	}
+	return t
+}
+
 func helioToEcliptic(el orbitalElements, d float64) (float64, float64) {
 	xh, yh := helioXYZ(el, d)
 	return NormalizeDeg(math.Atan2(yh, xh) * rad2deg), math.Sqrt(xh*xh + yh*yh)

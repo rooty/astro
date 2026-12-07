@@ -472,6 +472,10 @@
               {{end}}
             </select>
           </div>
+          <div>
+            <label for="event_date">Дата события (транзиты / дирекции / прогрессии / соляр)</label>
+            <input id="event_date" name="event_date" type="date" value="{{.Form.EventDate}}" />
+          </div>
         </div>
       {{else}}
         <div class="grid-form">
@@ -491,6 +495,10 @@
                 <option value="{{.ID}}" {{if eq $.Form.Algo .ID}}selected{{end}}>{{.Name}}</option>
               {{end}}
             </select>
+          </div>
+          <div>
+            <label for="event_date">Дата события (транзиты / дирекции / прогрессии / соляр)</label>
+            <input id="event_date" name="event_date" type="date" value="{{.Form.EventDate}}" />
           </div>
           <div class="city-wrap">
             <label for="city">Город (поиск координат и пояса)</label>
@@ -608,7 +616,7 @@
               <div class="card">
                 <div class="card-head">
                   <h3>Натальное колесо</h3>
-                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
                 </div>
                 {{.WheelSVG}}
               </div>
@@ -617,7 +625,7 @@
               <div class="card">
                 <div class="card-head">
                   <h3>Баланс стихий и модальностей</h3>
-                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
+                  <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=balance">Скачать SVG</a>
                 </div>
                 {{.BalanceSVG}}
               </div>
@@ -631,7 +639,7 @@
               <div class="card">
                 <div class="card-head">
                   <h3>Положения и афетика</h3>
-                  <a class="export-link" href="/export/csv?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=positions">Скачать CSV</a>
+                  <a class="export-link" href="/export/csv?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=positions">Скачать CSV</a>
                 </div>
                 <div class="table-wrap">
                 <table>
@@ -664,7 +672,7 @@
               <div class="card">
                 <div class="card-head">
                   <h3>Аспекты ({{len .Chart.Aspects}})</h3>
-                  <a class="export-link" href="/export/csv?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=aspects">Скачать CSV</a>
+                  <a class="export-link" href="/export/csv?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=aspects">Скачать CSV</a>
                 </div>
                 <div class="table-wrap">
                 <table>

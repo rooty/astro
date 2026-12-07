@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"time"
 
 	"astro-service/internal/astro"
 	"astro-service/internal/domain"
@@ -190,6 +191,42 @@ func NewRegistry() *Registry {
 			summary: "Карта 12-й гармоники (×12 / Двадашамша D12).",
 			opts:    calcOptions{Harmonic: 12, HouseMode: houseWholeSign, OrbScale: 0.85},
 		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "transit",
+				Name:        "Транзиты (планеты на дату события)",
+				Description: "Реальные положения планет на дату события и их точные аспекты к натальной карте.",
+			},
+			summary: "Транзитная карта на дату события",
+			opts:    calcOptions{Predictive: predTransit, HouseMode: houseEqual, OrbScale: 0.45},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "direction_1deg",
+				Name:        "Дирекции (символические 1° = 1 год)",
+				Description: "Сдвиг всей натальной карты вперёд на 1° за каждый прожитый год до даты события + аспекты к наталу.",
+			},
+			summary: "Символические дирекции (1° = 1 год)",
+			opts:    calcOptions{Predictive: predDirection, HouseMode: houseEqual, OrbScale: 0.25},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "progression_1d1y",
+				Name:        "Вторичные прогрессии (1 день = 1 год)",
+				Description: "Карта на N-е сутки после рождения (1 день = 1 год жизни) на дату события + аспекты к наталу.",
+			},
+			summary: "Вторичные прогрессии (1 день = 1 год)",
+			opts:    calcOptions{Predictive: predProgression, HouseMode: houseEqual, OrbScale: 0.35},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "solar_return",
+				Name:        "Соляр (Солнечное возвращение)",
+				Description: "Карта на точный момент возвращения Солнца в натальный градус в год выбранного события.",
+			},
+			summary: "Соляр (карта солнечного возвращения)",
+			opts:    calcOptions{Predictive: predSolarReturn, HouseMode: housePlacidus, OrbScale: 1.0},
+		},
 	}
 
 	for _, alg := range builtins {
@@ -232,6 +269,16 @@ const (
 	houseCosmogram
 )
 
+type predictiveMode int
+
+const (
+	predNone predictiveMode = iota
+	predTransit
+	predDirection
+	predProgression
+	predSolarReturn
+)
+
 type aspectSpec struct {
 	Name     string
 	Symbol   string
@@ -261,6 +308,7 @@ type calcOptions struct {
 	Heliocentric      bool
 	SolarHouses       bool
 	HouseMode         houseMode
+	Predictive        predictiveMode
 	Harmonic          float64
 	OrbScale          float64
 	IncludeFictitious bool
@@ -285,7 +333,40 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	if input.Date.IsZero() {
 		return domain.ChartResult{}, fmt.Errorf("birth date is required")
 	}
-	jd := astro.JulianDay(input.Date)
+
+	natalJD := astro.JulianDay(input.Date)
+	eventTime := time.Now().UTC()
+	if input.EventDate != nil && !input.EventDate.IsZero() {
+		eventTime = input.EventDate.UTC()
+	}
+
+	calcTime := input.Date.UTC()
+	var dirShiftDeg float64
+	var crossGroup string
+
+	switch opts.Predictive {
+	case predTransit:
+		calcTime = eventTime
+		crossGroup = "Транзит → Натал"
+		summary = fmt.Sprintf("Транзиты на %s к наталу от %s.", eventTime.Format("2006-01-02"), input.Date.Format("2006-01-02"))
+	case predDirection:
+		years := eventTime.Sub(input.Date.UTC()).Hours() / (24.0 * 365.2422)
+		dirShiftDeg = years
+		crossGroup = "Дирекция → Натал"
+		summary = fmt.Sprintf("Дирекции 1°=1 год на %s (возраст %.2f лет, сдвиг %.2f°).", eventTime.Format("2006-01-02"), years, dirShiftDeg)
+	case predProgression:
+		years := eventTime.Sub(input.Date.UTC()).Hours() / (24.0 * 365.2422)
+		calcTime = input.Date.UTC().Add(time.Duration(years * 24.0 * float64(time.Hour)))
+		crossGroup = "Прогрессия → Натал"
+		summary = fmt.Sprintf("Вторичные прогрессии на %s (возраст %.2f лет, эфемериды %s).", eventTime.Format("2006-01-02"), years, calcTime.Format("2006-01-02 15:04 UTC"))
+	case predSolarReturn:
+		natalSunLon := astro.ComputeTropicalLongitudes(natalJD)["sun"]
+		approx := time.Date(eventTime.Year(), input.Date.UTC().Month(), input.Date.UTC().Day(), input.Date.UTC().Hour(), input.Date.UTC().Minute(), 0, 0, time.UTC)
+		calcTime = astro.FindSolarReturn(natalSunLon, approx)
+		summary = fmt.Sprintf("Соляр %d года: точное возвращение Солнца %s.", eventTime.Year(), calcTime.Format("2006-01-02 15:04 UTC"))
+	}
+
+	jd := astro.JulianDay(calcTime)
 
 	var rawLons map[string]float64
 	if opts.Heliocentric {
@@ -301,7 +382,7 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	}
 
 	transform := func(deg float64) float64 {
-		d := astro.NormalizeDeg(deg - shiftDeg)
+		d := astro.NormalizeDeg(deg - shiftDeg + dirShiftDeg)
 		if opts.Harmonic > 1 {
 			d = astro.NormalizeDeg(d * opts.Harmonic)
 		}
@@ -390,7 +471,23 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		aspectTable = append(append([]aspectSpec{}, majorAspects...), avestanExtraAspects...)
 	}
 
-	aspects := computeAspects(positions, aspectTable, opts.OrbScale)
+	var aspects []domain.Aspect
+	if crossGroup != "" {
+		natalLons := astro.ComputeTropicalLongitudes(natalJD)
+		natalPos := make([]domain.PlanetPosition, 0, len(astro.Bodies))
+		for _, body := range astro.Bodies {
+			lon := natalLons[body.ID]
+			natalPos = append(natalPos, domain.PlanetPosition{
+				ID:        body.ID,
+				Name:      body.Name,
+				Symbol:    body.Symbol,
+				Longitude: lon,
+			})
+		}
+		aspects = computeCrossAspects(positions, natalPos, aspectTable, crossGroup, opts.OrbScale)
+	} else {
+		aspects = computeAspects(positions, aspectTable, opts.OrbScale)
+	}
 	elements, modalities := computeBalances(positions)
 	dispositors := computeDispositors(positions)
 
@@ -505,6 +602,44 @@ func computeDispositors(positions []domain.PlanetPosition) []domain.DispositorLi
 		})
 	}
 	return links
+}
+
+func computeCrossAspects(eventPos, natalPos []domain.PlanetPosition, specs []aspectSpec, groupLabel string, orbScale float64) []domain.Aspect {
+	if orbScale <= 0 {
+		orbScale = 1.0
+	}
+	var aspects []domain.Aspect
+	for _, ep := range eventPos {
+		for _, np := range natalPos {
+			diff := math.Abs(ep.Longitude - np.Longitude)
+			if diff > 180 {
+				diff = 360 - diff
+			}
+			for _, spec := range specs {
+				maxOrb := spec.MaxOrb * orbScale
+				orb := math.Abs(diff - spec.Angle)
+				if orb <= maxOrb {
+					exactness := (1.0 - orb/maxOrb) * 100.0
+					aspects = append(aspects, domain.Aspect{
+						BodyA:     ep.Name,
+						BodyB:     np.Name,
+						Name:      spec.Name,
+						Symbol:    spec.Symbol,
+						Group:     groupLabel,
+						Angle:     spec.Angle,
+						Orb:       math.Round(orb*100) / 100,
+						Exactness: math.Round(exactness*10) / 10,
+						Harmonic:  spec.Harmonic,
+					})
+					break
+				}
+			}
+		}
+	}
+	sort.Slice(aspects, func(i, j int) bool {
+		return aspects[i].Orb < aspects[j].Orb
+	})
+	return aspects
 }
 
 func computeAspects(positions []domain.PlanetPosition, specs []aspectSpec, orbScale float64) []domain.Aspect {

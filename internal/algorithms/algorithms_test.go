@@ -20,12 +20,14 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 18 {
-		t.Fatalf("expected 18 algorithms, got %d", len(list))
+	if len(list) != 22 {
+		t.Fatalf("expected 22 algorithms, got %d", len(list))
 	}
 
+	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
 	input := domain.BirthInput{
 		Date:      time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC),
+		EventDate: &ev,
 		HasTime:   true,
 		Latitude:  55.7558,
 		Longitude: 37.6173,
@@ -97,6 +99,20 @@ func TestRegistryAndAlgorithms(t *testing.T) {
 	}
 	if !hasCenter {
 		t.Fatal("expected at least one planet in center for formula_dushi")
+	}
+
+	// Verify Direction 1 deg = 1 yr shifts Sun by ~10 deg over 10 years
+	dirSun := resMap["direction_1deg"].Positions[0].Longitude
+	dirDiff := astro.NormalizeDeg(dirSun - tropSun)
+	if math.Abs(dirDiff-10.0) > 0.1 {
+		t.Fatalf("expected ~10 deg direction shift over 10 years, got %f", dirDiff)
+	}
+
+	// Verify Solar Return has Sun at the same longitude as natal Sun
+	srSun := resMap["solar_return"].Positions[0].Longitude
+	srDiff := math.Abs(astro.NormalizeDeg(srSun - tropSun))
+	if srDiff > 0.05 && math.Abs(srDiff-360.0) > 0.05 {
+		t.Fatalf("expected solar_return Sun to match natal Sun (%f), got %f", tropSun, srSun)
 	}
 }
 

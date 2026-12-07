@@ -307,5 +307,9 @@ func describeAspect(a domain.Aspect) string {
 	default:
 		meaning = "значимая угловая связь между функциями этих планет"
 	}
-	return fmt.Sprintf("%s %s %s (%s %.0f°, орбис %.2f°, точность %.1f%%) — %s.", a.BodyA, a.Symbol, a.BodyB, a.Name, a.Angle, a.Orb, a.Exactness, meaning)
+	prefix := ""
+	if strings.Contains(a.Group, "→") {
+		prefix = fmt.Sprintf("[%s] ", a.Group)
+	}
+	return fmt.Sprintf("%s%s %s %s (%s %.0f°, орбис %.2f°, точность %.1f%%) — %s.", prefix, a.BodyA, a.Symbol, a.BodyB, a.Name, a.Angle, a.Orb, a.Exactness, meaning)
 }

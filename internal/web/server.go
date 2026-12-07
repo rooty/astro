@@ -91,6 +91,7 @@ func (s *Server) Routes() http.Handler {
 type formState struct {
 	ProfileID       string
 	DatesRaw        string
+	EventDate       string
 	Algo            string
 	City            string
 	Timezone        string
@@ -163,6 +164,11 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		algoID = "tropical_equal"
 	}
 
+	eventDateStr := strings.TrimSpace(q.Get("event_date"))
+	if eventDateStr == "" {
+		eventDateStr = time.Now().Format("2006-01-02")
+	}
+
 	latStr := q.Get("lat")
 	lonStr := q.Get("lon")
 	cityStr := q.Get("city")
@@ -231,6 +237,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		Form: formState{
 			ProfileID:       profileID,
 			DatesRaw:        datesRaw,
+			EventDate:       eventDateStr,
 			Algo:            algoID,
 			City:            cityStr,
 			Timezone:        tzStr,
@@ -296,10 +303,15 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		s.renderPage(w, http.StatusBadRequest, data)
 		return
 	}
+	var eventPtr *time.Time
+	if evInp, evErr := parseSingleDate(eventDateStr, loc, lat, lon); evErr == nil {
+		eventPtr = &evInp.Date
+	}
 
 	savedCount := 0
 	shouldSave := s.store != nil && activeProfile != nil && (q.Has("dates") || q.Get("run") == "1")
 	for _, inp := range inputs {
+		inp.EventDate = eventPtr
 		res, err := alg.Calculate(inp)
 		if err != nil {
 			data.Error = err.Error()
@@ -625,6 +637,7 @@ func (s *Server) handleAPICities(w http.ResponseWriter, r *http.Request) {
 
 type apiGenerateRequest struct {
 	Dates     []string `json:"dates"`
+	EventDate string   `json:"event_date,omitempty"`
 	Algorithm string   `json:"algorithm"`
 	Timezone  string   `json:"timezone"`
 	Latitude  float64  `json:"latitude"`
@@ -655,6 +668,13 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var eventPtr *time.Time
+	if strings.TrimSpace(req.EventDate) != "" {
+		if evInp, evErr := parseSingleDate(req.EventDate, loc, req.Latitude, req.Longitude); evErr == nil {
+			eventPtr = &evInp.Date
+		}
+	}
+
 	results := make([]domain.ChartResult, 0, len(req.Dates))
 	for _, raw := range req.Dates {
 		inp, err := parseSingleDate(raw, loc, req.Latitude, req.Longitude)
@@ -662,6 +682,7 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		inp.EventDate = eventPtr
 		res, err := alg.Calculate(inp)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -683,6 +704,11 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 	if algoID == "" {
 		algoID = "tropical_equal"
 	}
+
+	eventDateStr := strings.TrimSpace(q.Get("event_date"))
+	if eventDateStr == "" {
+		eventDateStr = time.Now().Format("2006-01-02")
+	}
 	alg, ok := s.registry.Get(algoID)
 	if !ok {
 		return domain.ChartResult{}, fmt.Errorf("unknown algorithm: %s", algoID)
@@ -693,6 +719,11 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 	inp, err := parseSingleDate(q.Get("date"), time.UTC, lat, lon)
 	if err != nil {
 		return domain.ChartResult{}, err
+	}
+	if evRaw := strings.TrimSpace(q.Get("event_date")); evRaw != "" {
+		if evInp, evErr := parseSingleDate(evRaw, time.UTC, lat, lon); evErr == nil {
+			inp.EventDate = &evInp.Date
+		}
 	}
 	return alg.Calculate(inp)
 }
