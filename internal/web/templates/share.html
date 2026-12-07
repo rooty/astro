@@ -43,6 +43,21 @@
       --table-stripe: #f1f5f9;
       --table-hover: #e0f2fe;
     }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2;
+      --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7;
+      --surface-2: #efe6d5;
+      --border: #d4c4a8;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #9a5b13;
+      --accent-2: #b45309;
+      --danger: #b91c1c;
+      --harmonic-yes: #9a5b13;
+      --table-stripe: #f5ecdc;
+      --table-hover: #eadcc4;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -119,6 +134,17 @@
     :root[data-theme="light"] .astro-svg .svg-label { fill: #0f172a; }
     :root[data-theme="light"] .astro-svg .svg-muted { fill: #475569; }
     :root[data-theme="light"] .astro-svg .svg-bar-track { fill: #e2e8f0; }
+    :root[data-theme="classic"] .astro-svg .svg-bg { fill: #fffdf7; }
+    :root[data-theme="classic"] .astro-svg .svg-inner-bg { fill: #faf4e8; }
+    :root[data-theme="classic"] .astro-svg .svg-ring { stroke: #cbb899; }
+    :root[data-theme="classic"] .astro-svg .svg-sector { fill-opacity: 0.14; stroke: #cbb899; }
+    :root[data-theme="classic"] .astro-svg .svg-sign { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-planet-bg { fill: #fffdf7; stroke: #9a5b13; }
+    :root[data-theme="classic"] .astro-svg .svg-planet-text { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-tick { stroke: #7c6750; }
+    :root[data-theme="classic"] .astro-svg .svg-label { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-muted { fill: #6b5842; }
+    :root[data-theme="classic"] .astro-svg .svg-bar-track { fill: #e7dcc8; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     thead th { background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -307,16 +333,19 @@
   <script>
     (function () {
       const btn = document.getElementById('theme-toggle');
+      const themes = ['dark', 'light', 'classic'];
+      const labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
       function sync() {
         if (!btn) return;
         const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-        btn.textContent = cur === 'light' ? '☀️ Светлая' : '🌙 Тёмная';
+        btn.textContent = labels[cur] || labels.dark;
       }
       sync();
       if (btn) {
         btn.addEventListener('click', function () {
           const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-          const next = cur === 'light' ? 'dark' : 'light';
+          const idx = themes.indexOf(cur);
+          const next = themes[(idx + 1) % themes.length];
           document.documentElement.setAttribute('data-theme', next);
           try { localStorage.setItem('astro_theme', next); } catch (e) {}
           sync();

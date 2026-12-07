@@ -200,6 +200,7 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
   <style>
     :root { --bg: #020617; --card: #0f172a; --border: #334155; --text: #f8fafc; --muted: #94a3b8; }
     :root[data-theme="light"] { --bg: #f8fafc; --card: #ffffff; --border: #cbd5e1; --text: #0f172a; --muted: #475569; }
+    :root[data-theme="classic"] { --bg: #f6efe2; --card: #fffdf7; --border: #d4c4a8; --text: #2c2216; --muted: #6b5842; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: center; min-height: 100vh; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 32px; max-width: 380px; width: 90%; text-align: center; }
     h1 { margin: 0 0 10px; font-size: 1.4rem; }
