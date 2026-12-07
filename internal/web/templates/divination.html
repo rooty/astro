@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Гадания: Таро, Руны, И-Цзин, Астрокубики — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #f87171;
+      --table-stripe: rgba(30, 41, 59, 0.45);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --danger: #dc2626;
+      --table-stripe: #f1f5f9;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2;
+      --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7;
+      --surface-2: #efe6d5;
+      --border: #d4c4a8;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #9a5b13;
+      --accent-2: #b45309;
+      --danger: #b91c1c;
+      --table-stripe: #f5ecdc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.7rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .panel, .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-block; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+    }
+    .export-link, .btn-secondary {
+      color: var(--accent); background: var(--surface-2); text-decoration: none;
+      font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 8px; cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0f172a; border: none; border-radius: 8px; padding: 10px 20px;
+      font-weight: 700; font-size: 0.95rem; cursor: pointer;
+    }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.14); color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.35); border-radius: 8px;
+      padding: 4px 10px; font-size: 0.8rem; cursor: pointer;
+    }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 14px; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    }
+    .tab-btn.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.2); }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); padding: 9px 11px; font-size: 0.93rem;
+    }
+    .checks { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+    .check-item {
+      display: flex; align-items: center; gap: 8px; background: var(--surface-2);
+      border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-size: 0.86rem; cursor: pointer;
+    }
+    .flip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .flip-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .flip-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .flip-card.is-hidden .card-front { display: none; }
+    .flip-card:not(.is-hidden) .card-back { display: none; }
+    .card-back { text-align: center; padding: 26px 10px; color: var(--muted); }
+    .astro-svg { width: 100%; height: auto; display: block; }
+    :root[data-theme="light"] .astro-svg .svg-bg { fill: #f8fafc; }
+    :root[data-theme="light"] .astro-svg .svg-inner-bg { fill: #ffffff; }
+    :root[data-theme="light"] .astro-svg .svg-label, :root[data-theme="light"] .astro-svg .svg-planet-text { fill: #0f172a; }
+    :root[data-theme="light"] .astro-svg .svg-muted { fill: #475569; }
+    :root[data-theme="classic"] .astro-svg .svg-bg { fill: #fffdf7; }
+    :root[data-theme="classic"] .astro-svg .svg-inner-bg { fill: #faf4e8; }
+    :root[data-theme="classic"] .astro-svg .svg-label, :root[data-theme="classic"] .astro-svg .svg-planet-text { fill: #2c2216; }
+    :root[data-theme="classic"] .astro-svg .svg-muted { fill: #6b5842; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    thead th { background: var(--surface-2); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    tbody tr:nth-child(even) { background: var(--table-stripe); }
+    .error-box { background: rgba(248, 113, 113, 0.14); border: 1px solid var(--danger); color: var(--danger); padding: 12px; border-radius: 10px; margin-bottom: 16px; }
+    .notice-box { background: rgba(56, 189, 248, 0.12); border: 1px solid var(--accent); color: var(--accent); padding: 12px; border-radius: 10px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🔮 Гадания: Таро, Руны, И-Цзин и Астрокубики</h1>
+        <p>Расклады с астрологическим фоном неба на момент броска, сохранением в профиль и экспортом.</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/guide">📖 Справка</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+        {{if .User}}
+          <span class="badge">{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</span>
+        {{end}}
+      </div>
+    </header>
+
+    {{if .Error}}<div class="error-box">{{.Error}}</div>{{end}}
+    {{if .SavedNotice}}<div class="notice-box">{{.SavedNotice}}</div>{{end}}
+
+    <form class="panel" method="POST" action="/divination">
+      <input type="hidden" id="system-input" name="system" value="{{.System}}" />
+      <div class="tabs">
+        <button type="button" class="tab-btn {{if eq .System "tarot"}}active{{end}}" data-sys="tarot">🃏 Таро (78 карт)</button>
+        <button type="button" class="tab-btn {{if eq .System "runes"}}active{{end}}" data-sys="runes">🪨 Скандинавские руны</button>
+        <button type="button" class="tab-btn {{if eq .System "iching"}}active{{end}}" data-sys="iching">☯️ И-Цзин (64 гексаграммы)</button>
+        <button type="button" class="tab-btn {{if eq .System "astrodice"}}active{{end}}" data-sys="astrodice">🎲 Астрокубики</button>
+      </div>
+
+      <div class="grid-form">
+        <div>
+          <label for="spread-select">Расклад / метод</label>
+          <select id="spread-select" name="spread"></select>
+        </div>
+        <div>
+          <label for="mode-select">Режим вытягивания</label>
+          <select id="mode-select" name="mode">
+            <option value="live" {{if ne .Mode "daily"}}selected{{end}}>Живой бросок (случайный)</option>
+            <option value="daily" {{if eq .Mode "daily"}}selected{{end}}>Знак дня (стабильный на сегодня)</option>
+          </select>
+        </div>
+        {{if .Profiles}}
+          <div>
+            <label for="profile-select">Сохранить в профиль</label>
+            <select id="profile-select" name="profile_id">
+              <option value="">— Без сохранения —</option>
+              {{range .Profiles}}
+                <option value="{{.ID}}" {{if $.ActiveProfile}}{{if eq $.ActiveProfile.ID .ID}}selected{{end}}{{end}}>{{.Name}} ({{len .Divinations}})</option>
+              {{end}}
+            </select>
+          </div>
+        {{end}}
+        <div style="grid-column: 1 / -1;">
+          <label for="question-input">Ваш вопрос или намерение (опционально)</label>
+          <input id="question-input" name="question" type="text" placeholder="Например: На что обратить внимание в новом проекте на этой неделе?" value="{{.Question}}" />
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check-item" id="opt-reversed"><input type="checkbox" name="allow_reversed" value="1" {{if .AllowReversed}}checked{{end}} /> Учитывать перевёрнутые позиции</label>
+        <label class="check-item" id="opt-wyrd"><input type="checkbox" name="include_wyrd" value="1" {{if .IncludeWyrd}}checked{{end}} /> Включить пустую руну Вирд (Одина)</label>
+      </div>
+
+      <div id="spread-desc" style="margin-top: 12px; color: var(--muted); font-size: 0.88rem;"></div>
+
+      <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="btn-primary" type="submit">🔮 Сделать расклад</button>
+      </div>
+    </form>
+
+    {{if .Result}}
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+          <div>
+            <h2 style="margin: 0 0 4px; font-size: 1.25rem;">{{.Result.SystemName}} — {{.Result.SpreadName}}</h2>
+            {{if .Result.Question}}<div style="color: var(--accent); font-weight: 600;">Вопрос: «{{.Result.Question}}»</div>{{end}}
+            <div style="color: var(--muted); font-size: 0.86rem; margin-top: 4px;">🌌 Фон неба ({{.Result.Sky.Timestamp}}): {{.Result.Sky.Note}}</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            {{if .Result.Items}}<button type="button" id="reveal-all-btn" class="btn-secondary">✨ Открыть все</button>{{end}}
+            <button type="button" id="dl-svg-btn" class="btn-secondary">Скачать SVG</button>
+            <button type="button" id="dl-md-btn" class="btn-secondary">Скачать MD (для AI)</button>
+          </div>
+        </div>
+
+        {{if .Result.Items}}
+          <div class="flip-grid">
+            {{range .Result.Items}}
+              <div class="flip-card {{if not $.RevealAll}}is-hidden{{end}}" onclick="this.classList.remove('is-hidden')">
+                <div class="card-back">
+                  <div style="font-size: 1.8rem; margin-bottom: 6px;">✨</div>
+                  <div style="font-weight: 700; color: var(--text);">{{.PositionName}}</div>
+                  <div style="font-size: 0.82rem; margin-top: 4px;">Нажмите, чтобы открыть</div>
+                </div>
+                <div class="card-front">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;">
+                    <span class="badge">{{.PositionName}}</span>
+                    {{if .Reversed}}<span class="badge" style="color: var(--danger);">↻ Перевёрнута</span>{{end}}
+                  </div>
+                  <div style="font-size: 1.45rem; font-weight: 700; margin: 6px 0;">{{.Symbol}} {{.Name}}</div>
+                  <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 8px;">{{.PositionMeaning}}{{if .Element}} · {{.Element}}{{end}}</div>
+                  <div style="font-size: 0.88rem; margin-bottom: 6px;"><strong>Ключи:</strong> {{.Keywords}}</div>
+                  <div style="font-size: 0.88rem; margin-bottom: 6px;">{{.Meaning}}</div>
+                  <div style="font-size: 0.85rem; color: var(--accent);"><strong>Совет:</strong> {{.Advice}}</div>
+                </div>
+              </div>
+            {{end}}
+          </div>
+        {{end}}
+
+        {{if .Result.IChing}}
+          <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+            <h3 style="margin: 0 0 8px;">Гексаграмма #{{.Result.IChing.PrimaryNumber}} {{.Result.IChing.PrimarySymbol}} {{.Result.IChing.PrimaryName}}</h3>
+            <p style="margin: 0 0 6px;">{{.Result.IChing.PrimarySummary}}</p>
+            <p style="margin: 0 0 10px; color: var(--accent);"><strong>Совет:</strong> {{.Result.IChing.PrimaryAdvice}}</p>
+            {{if .Result.IChing.HasChanging}}
+              <p style="margin: 0 0 10px;"><strong>Переход → #{{.Result.IChing.TransformedNumber}} {{.Result.IChing.TransformedSymbol}} {{.Result.IChing.TransformedName}}:</strong> {{.Result.IChing.TransformedSummary}}</p>
+            {{end}}
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+              {{range .Result.IChing.Lines}}<span class="badge">Линия {{.Number}}: {{.Label}}</span>{{end}}
+            </div>
+          </div>
+        {{end}}
+
+        <div id="div-svg-wrap" style="max-width: 740px; margin-bottom: 14px;">{{.ResultSVG}}</div>
+
+        <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 0.92rem;">
+          {{if .Result.Quintessence}}<div style="margin-bottom: 6px;"><strong>Квинтэссенция расклада:</strong> {{.Result.Quintessence}}</div>{{end}}
+          {{if .Result.RuneFormula}}<div style="margin-bottom: 6px;"><strong>Поддерживающая формула:</strong> {{.Result.RuneFormula}}</div>{{end}}
+          <div><strong>Общий синтез:</strong> {{.Result.Synthesis}}</div>
+        </div>
+      </div>
+    {{end}}
+
+    {{if .ActiveProfile}}
+      <div class="panel">
+        <h3 style="margin: 0 0 12px;">Сохранённые гадания: {{.ActiveProfile.Name}} ({{len .ActiveProfile.Divinations}})</h3>
+        {{if .ActiveProfile.Divinations}}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Дата</th><th>Система</th><th>Расклад / Вопрос</th><th>Действия</th></tr></thead>
+              <tbody>
+                {{range .ActiveProfile.Divinations}}
+                  <tr>
+                    <td style="color: var(--muted);">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+                    <td><strong>{{.Result.SystemName}}</strong></td>
+                    <td>{{.Result.SpreadName}}{{if .Result.Question}}<br/><span style="color: var(--muted); font-size: 0.82rem;">«{{.Result.Question}}»</span>{{end}}</td>
+                    <td style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                      <a class="export-link" href="/divination?profile_id={{$.ActiveProfile.ID}}&div_id={{.ID}}">Открыть</a>
+                      {{if .ShareToken}}
+                        <a class="export-link" href="/share-div/{{.ShareToken}}" target="_blank">Ссылка</a>
+                        <form method="POST" action="/divination/unshare" style="margin:0;">
+                          <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                          <input type="hidden" name="div_id" value="{{.ID}}" />
+                          <button class="btn-secondary" type="submit" style="padding:4px 9px;font-size:0.8rem;">Скрыть</button>
+                        </form>
+                      {{else}}
+                        <form method="POST" action="/divination/share" style="margin:0;">
+                          <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                          <input type="hidden" name="div_id" value="{{.ID}}" />
+                          <button class="btn-secondary" type="submit" style="padding:4px 9px;font-size:0.8rem;">Поделиться</button>
+                        </form>
+                      {{end}}
+                      <form method="POST" action="/divination/delete" style="margin:0;">
+                        <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                        <input type="hidden" name="div_id" value="{{.ID}}" />
+                        <button class="btn-danger" type="submit">Удалить</button>
+                      </form>
+                    </td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}
+          <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">У этого профиля пока нет сохранённых гаданий.</p>
+        {{end}}
+      </div>
+    {{end}}
+  </div>
+
+  <script id="result-md-data" type="application/json">{{.ResultMD}}</script>
+  <script>
+    (function () {
+      const themeBtn = document.getElementById('theme-toggle');
+      const themes = ['dark', 'light', 'classic'];
+      const labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function syncTheme() {
+        if (!themeBtn) return;
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        themeBtn.textContent = labels[cur] || labels.dark;
+      }
+      syncTheme();
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          const next = themes[(themes.indexOf(cur) + 1) % themes.length];
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('astro_theme', next); } catch (e) {}
+          syncTheme();
+        });
+      }
+
+      const spreads = {{.SpreadsJSON}};
+      const sysInput = document.getElementById('system-input');
+      const spreadSel = document.getElementById('spread-select');
+      const spreadDesc = document.getElementById('spread-desc');
+      const optRev = document.getElementById('opt-reversed');
+      const optWyrd = document.getElementById('opt-wyrd');
+      const currentSpread = "{{.Spread}}";
+
+      function syncSpreads(sys, preferred) {
+        spreadSel.innerHTML = '';
+        const list = spreads.filter(s => s.system === sys);
+        list.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name;
+          if (preferred && s.id === preferred) opt.selected = true;
+          spreadSel.appendChild(opt);
+        });
+        updateDesc();
+        optRev.style.display = (sys === 'tarot' || sys === 'runes') ? 'flex' : 'none';
+        optWyrd.style.display = (sys === 'runes') ? 'flex' : 'none';
+      }
+      function updateDesc() {
+        const cur = spreads.find(s => s.id === spreadSel.value);
+        spreadDesc.textContent = cur ? cur.description : '';
+      }
+      spreadSel.addEventListener('change', updateDesc);
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          sysInput.value = btn.dataset.sys;
+          syncSpreads(btn.dataset.sys, '');
+        });
+      });
+      syncSpreads(sysInput.value || 'tarot', currentSpread);
+
+      const revealBtn = document.getElementById('reveal-all-btn');
+      if (revealBtn) {
+        revealBtn.addEventListener('click', function () {
+          document.querySelectorAll('.flip-card.is-hidden').forEach(el => el.classList.remove('is-hidden'));
+        });
+      }
+
+      const dlSvg = document.getElementById('dl-svg-btn');
+      if (dlSvg) {
+        dlSvg.addEventListener('click', function () {
+          const wrap = document.getElementById('div-svg-wrap');
+          if (!wrap) return;
+          const blob = new Blob([wrap.innerHTML], { type: 'image/svg+xml;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'divination-' + (sysInput.value || 'spread') + '.svg';
+          a.click();
+        });
+      }
+      const dlMd = document.getElementById('dl-md-btn');
+      if (dlMd) {
+        dlMd.addEventListener('click', function () {
+          const raw = document.getElementById('result-md-data').textContent;
+          let md = '';
+          try { md = JSON.parse(raw); } catch (e) { md = raw; }
+          const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'divination-' + (sysInput.value || 'spread') + '.md';
+          a.click();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

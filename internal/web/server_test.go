@@ -379,3 +379,87 @@ func TestProfileBaseSeparateAndAlgorithmSwitch(t *testing.T) {
 		t.Fatal("expected both birth chart and event chart to be rendered for transit")
 	}
 }
+
+func TestDivinationRoutesAndPublicShare(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	st, err := store.NewStore(filepath.Join(t.TempDir(), "astro.json"))
+	if err != nil {
+		t.Fatalf("NewStore failed: %v", err)
+	}
+	srv.SetStore(st)
+	handler := srv.Routes()
+
+	prof, err := st.CreateProfile("owner@example.com", "Виталий")
+	if err != nil {
+		t.Fatalf("CreateProfile failed: %v", err)
+	}
+
+	// POST /divination saves reading to profile
+	form := url.Values{
+		"profile_id":     {prof.ID},
+		"system":         {"tarot"},
+		"spread":         {"triplet_time"},
+		"question":       {"Тестовый вопрос"},
+		"mode":           {"daily"},
+		"allow_reversed": {"1"},
+	}
+	reqDiv := httptest.NewRequest(http.MethodPost, "/divination", strings.NewReader(form.Encode()))
+	reqDiv.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	ctx := auth.ContextWithUser(reqDiv.Context(), &auth.User{Email: "owner@example.com", Name: "Vitalii"})
+	recDiv := httptest.NewRecorder()
+	handler.ServeHTTP(recDiv, reqDiv.WithContext(ctx))
+	if recDiv.Code != http.StatusOK || !strings.Contains(recDiv.Body.String(), "divination-svg") {
+		t.Fatalf("expected 200 and divination-svg on POST /divination, got %d", recDiv.Code)
+	}
+
+	updated, _ := st.GetProfile("owner@example.com", prof.ID)
+	if len(updated.Divinations) != 1 {
+		t.Fatalf("expected 1 saved divination, got %d", len(updated.Divinations))
+	}
+	tok, err := st.EnableDivinationShare("owner@example.com", prof.ID, updated.Divinations[0].ID)
+	if err != nil || tok == "" {
+		t.Fatalf("EnableDivinationShare failed: %v", err)
+	}
+
+	// JSON API /api/divination
+	reqAPI := httptest.NewRequest(http.MethodPost, "/api/divination", bytes.NewBufferString(`{"system":"runes","spread":"norns","include_wyrd":true}`))
+	recAPI := httptest.NewRecorder()
+	handler.ServeHTTP(recAPI, reqAPI)
+	if recAPI.Code != http.StatusOK || !strings.Contains(recAPI.Body.String(), `"system":"runes"`) {
+		t.Fatalf("expected 200 on /api/divination, got %d: %s", recAPI.Code, recAPI.Body.String())
+	}
+
+	// Public /share-div/{token}, /svg, /md succeed even when Google Auth is enabled!
+	authMgr := auth.NewManager(auth.Config{
+		Enabled:       true,
+		ClientID:      "cid",
+		ClientSecret:  "csec",
+		SessionSecret: []byte("secret-key"),
+	})
+	authSrv, err := NewServer(reg, authMgr)
+	if err != nil {
+		t.Fatalf("NewServer(auth) failed: %v", err)
+	}
+	authSrv.SetStore(st)
+	authHandler := authSrv.Routes()
+
+	recPub := httptest.NewRecorder()
+	authHandler.ServeHTTP(recPub, httptest.NewRequest(http.MethodGet, "/share-div/"+tok, nil))
+	if recPub.Code != http.StatusOK || !strings.Contains(recPub.Body.String(), "divination-svg") {
+		t.Fatalf("expected 200 on /share-div/%s, got %d", tok, recPub.Code)
+	}
+	recPubSVG := httptest.NewRecorder()
+	authHandler.ServeHTTP(recPubSVG, httptest.NewRequest(http.MethodGet, "/share-div/"+tok+"/svg", nil))
+	if recPubSVG.Code != http.StatusOK || !strings.Contains(recPubSVG.Body.String(), "<svg") {
+		t.Fatalf("expected 200 on /share-div/%s/svg, got %d", tok, recPubSVG.Code)
+	}
+	recPubMD := httptest.NewRecorder()
+	authHandler.ServeHTTP(recPubMD, httptest.NewRequest(http.MethodGet, "/share-div/"+tok+"/md", nil))
+	if recPubMD.Code != http.StatusOK || !strings.Contains(recPubMD.Body.String(), "# Гадание:") {
+		t.Fatalf("expected 200 on /share-div/%s/md, got %d", tok, recPubMD.Code)
+	}
+}

@@ -13,8 +13,17 @@ import (
 	"sync"
 	"time"
 
+	"astro-service/internal/divination"
 	"astro-service/internal/domain"
 )
+
+// SavedDivination stores one Tarot/Runes/I-Ching/AstroDice reading belonging to a profile.
+type SavedDivination struct {
+	ID         string                      `json:"id"`
+	CreatedAt  time.Time                   `json:"created_at"`
+	ShareToken string                      `json:"share_token,omitempty"`
+	Result     divination.DivinationResult `json:"result"`
+}
 
 // SavedCalculation stores one generated calculation belonging to a profile.
 type SavedCalculation struct {
@@ -44,6 +53,7 @@ type Profile struct {
 	Base         ProfileBase        `json:"base,omitempty"`
 	CreatedAt    time.Time          `json:"created_at"`
 	Calculations []SavedCalculation `json:"calculations"`
+	Divinations  []SavedDivination  `json:"divinations,omitempty"`
 }
 
 type fileData struct {
@@ -174,6 +184,7 @@ func (s *Store) ListProfiles(ownerEmail string) []Profile {
 		}
 		cp := p
 		cp.Calculations = append([]SavedCalculation(nil), p.Calculations...)
+		cp.Divinations = append([]SavedDivination(nil), p.Divinations...)
 		out = append(out, cp)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -197,9 +208,13 @@ func (s *Store) GetProfile(ownerEmail, profileID string) (Profile, bool) {
 		}
 		cp := p
 		cp.Calculations = append([]SavedCalculation(nil), p.Calculations...)
+		cp.Divinations = append([]SavedDivination(nil), p.Divinations...)
 		// Most recent calculations first
 		sort.Slice(cp.Calculations, func(i, j int) bool {
 			return cp.Calculations[i].CreatedAt.After(cp.Calculations[j].CreatedAt)
+		})
+		sort.Slice(cp.Divinations, func(i, j int) bool {
+			return cp.Divinations[i].CreatedAt.After(cp.Divinations[j].CreatedAt)
 		})
 		return cp, true
 	}
@@ -341,6 +356,140 @@ func (s *Store) GetByShareToken(token string) (string, SavedCalculation, bool) {
 		}
 	}
 	return "", SavedCalculation{}, false
+}
+
+// AddDivination appends a divination reading to the given profile and persists it.
+func (s *Store) AddDivination(ownerEmail, profileID string, res divination.DivinationResult) (SavedDivination, error) {
+	id, err := newID()
+	if err != nil {
+		return SavedDivination{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return SavedDivination{}, errors.New("доступ к профилю запрещён")
+		}
+		item := SavedDivination{
+			ID:        id,
+			CreatedAt: time.Now().UTC(),
+			Result:    res,
+		}
+		s.profiles[i].Divinations = append(s.profiles[i].Divinations, item)
+		if err := s.saveLocked(); err != nil {
+			return SavedDivination{}, err
+		}
+		return item, nil
+	}
+	return SavedDivination{}, fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// DeleteDivination removes a saved divination reading from a profile.
+func (s *Store) DeleteDivination(ownerEmail, profileID, divID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return errors.New("доступ к профилю запрещён")
+		}
+		divs := s.profiles[i].Divinations
+		for j, d := range divs {
+			if d.ID == divID {
+				s.profiles[i].Divinations = append(divs[:j], divs[j+1:]...)
+				return s.saveLocked()
+			}
+		}
+		return fmt.Errorf("расклад %s не найден", divID)
+	}
+	return fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// EnableDivinationShare ensures a saved divination reading has a public share token.
+func (s *Store) EnableDivinationShare(ownerEmail, profileID, divID string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return "", errors.New("доступ к профилю запрещён")
+		}
+		for j := range s.profiles[i].Divinations {
+			if s.profiles[i].Divinations[j].ID == divID {
+				if s.profiles[i].Divinations[j].ShareToken != "" {
+					return s.profiles[i].Divinations[j].ShareToken, nil
+				}
+				tok, err := newToken(12)
+				if err != nil {
+					return "", err
+				}
+				s.profiles[i].Divinations[j].ShareToken = tok
+				if err := s.saveLocked(); err != nil {
+					return "", err
+				}
+				return tok, nil
+			}
+		}
+		return "", fmt.Errorf("расклад %s не найден", divID)
+	}
+	return "", fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// RevokeDivinationShare removes the public share token from a saved divination reading.
+func (s *Store) RevokeDivinationShare(ownerEmail, profileID, divID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return errors.New("доступ к профилю запрещён")
+		}
+		for j := range s.profiles[i].Divinations {
+			if s.profiles[i].Divinations[j].ID == divID {
+				s.profiles[i].Divinations[j].ShareToken = ""
+				return s.saveLocked()
+			}
+		}
+		return fmt.Errorf("расклад %s не найден", divID)
+	}
+	return fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// GetDivinationByShareToken looks up a publicly shared divination reading by token.
+func (s *Store) GetDivinationByShareToken(token string) (string, SavedDivination, bool) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return "", SavedDivination{}, false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, p := range s.profiles {
+		for _, d := range p.Divinations {
+			if d.ShareToken != "" && d.ShareToken == token {
+				return p.Name, d, true
+			}
+		}
+	}
+	return "", SavedDivination{}, false
 }
 
 func newID() (string, error) {
