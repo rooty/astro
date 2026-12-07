@@ -19,6 +19,20 @@ func polar(cx, cy, r, angleDeg float64) (float64, float64) {
 	return cx + r*math.Cos(rad), cy + r*math.Sin(rad)
 }
 
+// RenderNatalWheelSVG renders the natal birth chart wheel when NatalPositions are present.
+func RenderNatalWheelSVG(res domain.ChartResult) string {
+	if len(res.NatalPositions) == 0 {
+		return ""
+	}
+	natalChart := domain.ChartResult{
+		Input:       res.Input,
+		AlgorithmID: "natal",
+		Positions:   res.NatalPositions,
+		Aspects:     res.NatalAspects,
+	}
+	return RenderWheelSVG(natalChart)
+}
+
 // RenderWheelSVG renders an astrological natal/harmonic wheel as a self-contained SVG.
 func RenderWheelSVG(res domain.ChartResult) string {
 	const size = 560.0

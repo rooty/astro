@@ -472,19 +472,40 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	}
 
 	var aspects []domain.Aspect
-	if crossGroup != "" {
+	var natalPositions []domain.PlanetPosition
+	var natalAspects []domain.Aspect
+	if opts.Predictive != predNone {
 		natalLons := astro.ComputeTropicalLongitudes(natalJD)
-		natalPos := make([]domain.PlanetPosition, 0, len(astro.Bodies))
+		natalAsc := astro.Ascendant(natalJD, input.Latitude, input.Longitude)
+		natalAscSign := int(natalAsc / 30.0)
+		natalPositions = make([]domain.PlanetPosition, 0, len(astro.Bodies))
 		for _, body := range astro.Bodies {
 			lon := natalLons[body.ID]
-			natalPos = append(natalPos, domain.PlanetPosition{
-				ID:        body.ID,
-				Name:      body.Name,
-				Symbol:    body.Symbol,
-				Longitude: lon,
+			signIdx := int(lon/30.0) % 12
+			sign := astro.Signs[signIdx]
+			house := ((signIdx - natalAscSign + 12) % 12) + 1
+			dignity, score := computeDignity(body.ID, signIdx)
+			natalPositions = append(natalPositions, domain.PlanetPosition{
+				ID:           body.ID,
+				Name:         body.Name,
+				Symbol:       body.Symbol,
+				Longitude:    math.Round(lon*100) / 100,
+				SignIndex:    signIdx,
+				SignName:     sign.Name,
+				SignSymbol:   sign.Symbol,
+				DegreeInSign: math.Round(math.Mod(lon, 30.0)*100) / 100,
+				Element:      sign.Element,
+				Modality:     sign.Modality,
+				House:        house,
+				Dignity:      dignity,
+				AfetikaScore: score,
 			})
 		}
-		aspects = computeCrossAspects(positions, natalPos, aspectTable, crossGroup, opts.OrbScale)
+		natalAspects = computeAspects(natalPositions, majorAspects, 1.0)
+	}
+
+	if crossGroup != "" {
+		aspects = computeCrossAspects(positions, natalPositions, aspectTable, crossGroup, opts.OrbScale)
 	} else {
 		aspects = computeAspects(positions, aspectTable, opts.OrbScale)
 	}
@@ -492,16 +513,18 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	dispositors := computeDispositors(positions)
 
 	return domain.ChartResult{
-		Input:         input,
-		AlgorithmID:   info.ID,
-		AlgorithmName: info.Name,
-		Summary:       summary,
-		Ascendant:     math.Round(asc*100) / 100,
-		Positions:     positions,
-		Aspects:       aspects,
-		Elements:      elements,
-		Modalities:    modalities,
-		Dispositors:   dispositors,
+		Input:          input,
+		AlgorithmID:    info.ID,
+		AlgorithmName:  info.Name,
+		Summary:        summary,
+		Ascendant:      math.Round(asc*100) / 100,
+		Positions:      positions,
+		Aspects:        aspects,
+		NatalPositions: natalPositions,
+		NatalAspects:   natalAspects,
+		Elements:       elements,
+		Modalities:     modalities,
+		Dispositors:    dispositors,
 	}, nil
 }
 

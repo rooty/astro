@@ -315,4 +315,16 @@ func TestProfileBaseSeparateAndAlgorithmSwitch(t *testing.T) {
 	if len(updated.Calculations) != 1 || updated.Calculations[0].City != "Берлин" {
 		t.Fatalf("expected 1 saved calculation for Берлин, got %+v", updated.Calculations)
 	}
+
+	// Run predictive algorithm (transit) and verify both Birth and Event charts are rendered
+	reqTransit := httptest.NewRequest(http.MethodGet, "/?profile_id="+prof.ID+"&algo=transit&event_date=2026-12-07&run=1", nil)
+	recTransit := httptest.NewRecorder()
+	handler.ServeHTTP(recTransit, reqTransit)
+	if recTransit.Code != http.StatusOK {
+		t.Fatalf("expected 200 on transit, got %d", recTransit.Code)
+	}
+	tbody := recTransit.Body.String()
+	if !strings.Contains(tbody, "Карта на дату рождения") || !strings.Contains(tbody, "Карта на момент события") {
+		t.Fatal("expected both birth chart and event chart to be rendered for transit")
+	}
 }

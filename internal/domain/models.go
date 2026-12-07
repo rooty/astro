@@ -84,10 +84,12 @@ type ChartResult struct {
 	AlgorithmID   string           `json:"algorithm_id"`
 	AlgorithmName string           `json:"algorithm_name"`
 	Summary       string           `json:"summary"`
-	Ascendant     float64          `json:"ascendant"`
-	Positions     []PlanetPosition `json:"positions"`
-	Aspects       []Aspect         `json:"aspects"`
-	Elements      []BalanceEntry   `json:"elements"`
+	Ascendant      float64          `json:"ascendant"`
+	Positions      []PlanetPosition `json:"positions"`
+	Aspects        []Aspect         `json:"aspects"`
+	NatalPositions []PlanetPosition `json:"natal_positions,omitempty"`
+	NatalAspects   []Aspect         `json:"natal_aspects,omitempty"`
+	Elements       []BalanceEntry   `json:"elements"`
 	Modalities    []BalanceEntry   `json:"modalities"`
 	Dispositors   []DispositorLink `json:"dispositors,omitempty"`
 }

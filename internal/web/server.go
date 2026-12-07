@@ -109,6 +109,7 @@ type renderedResult struct {
 	Chart          domain.ChartResult
 	DateFormatted  string
 	DateQuery      string
+	NatalWheelSVG  template.HTML
 	WheelSVG       template.HTML
 	BalanceSVG     template.HTML
 	Interpretation interpret.Report
@@ -354,6 +355,7 @@ func toRenderedResult(res domain.ChartResult, loc *time.Location) renderedResult
 		Chart:          res,
 		DateFormatted:  dateFmt,
 		DateQuery:      url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
+		NatalWheelSVG:  template.HTML(render.RenderNatalWheelSVG(res)),
 		WheelSVG:       template.HTML(render.RenderWheelSVG(res)),
 		BalanceSVG:     template.HTML(render.RenderBalanceSVG(res)),
 		Interpretation: interpret.Build(res),
@@ -591,6 +593,11 @@ func writeSVG(w http.ResponseWriter, kind string, res domain.ChartResult) {
 	switch kind {
 	case "balance":
 		svg = render.RenderBalanceSVG(res)
+	case "natal_wheel":
+		svg = render.RenderNatalWheelSVG(res)
+		if svg == "" {
+			svg = render.RenderWheelSVG(res)
+		}
 	default:
 		kind = "wheel"
 		svg = render.RenderWheelSVG(res)

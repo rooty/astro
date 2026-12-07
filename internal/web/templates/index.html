@@ -613,9 +613,18 @@
         {{if or $.Form.ShowWheel $.Form.ShowBalance}}
           <div class="charts-grid">
             {{if $.Form.ShowWheel}}
+              {{if .NatalWheelSVG}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Карта на дату рождения</h3>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=natal_wheel">Скачать SVG</a>
+                  </div>
+                  {{.NatalWheelSVG}}
+                </div>
+              {{end}}
               <div class="card">
                 <div class="card-head">
-                  <h3>Натальное колесо</h3>
+                  <h3>{{if .NatalWheelSVG}}Карта на момент события{{else}}Натальное колесо{{end}}</h3>
                   <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
                 </div>
                 {{.WheelSVG}}
