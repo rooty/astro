@@ -326,6 +326,33 @@ func NewRegistry() *Registry {
 			summary: "Матрица совместимости (22 Аркана) по двум датам рождения.",
 			opts:    calcOptions{Predictive: predSynastry, HouseMode: houseEqual, IncludeDestinyMatrix: true, MatrixCompat: true, OrbScale: 0.75},
 		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "astrocartography",
+				Name:        "Астрокартография (Города силы на карте мира)",
+				Description: "Расчёт планетарных линий ASC/MC/DSC/IC по всей Земле и рейтинг лучших городов для карьеры, любви, дома и реализации.",
+			},
+			summary: "Астрокартография: линии планет на карте мира и Топ городов силы.",
+			opts:    calcOptions{HouseMode: housePlacidus, IncludeAstrocarto: true, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "bazi",
+				Name:        "Ба Цзы (Китайские 4 Столпа Судьбы и 5 стихий У-Син)",
+				Description: "Расчёт Небесных стволов и Земных ветвей года, месяца, дня и часа, баланс 5 стихий У-Син, Господин Дня и 10-летние такты удачи.",
+			},
+			summary: "Китайская астрология Ба Цзы: 4 Столпа Судьбы, У-Син и такты удачи.",
+			opts:    calcOptions{HouseMode: houseEqual, IncludeBaZi: true, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "pythagoras",
+				Name:        "Квадрат Пифагора (Психоматрица + График Судьбы и Воли)",
+				Description: "Классическая психоматрица 3×3 по дате рождения, 8 линий характера, кривая Судьбы и Воли по 12-летним циклам и число имени.",
+			},
+			summary: "Квадрат Пифагора: психоматрица 3×3, график Судьбы и Воли, число имени.",
+			opts:    calcOptions{HouseMode: houseEqual, IncludePythagoras: true, OrbScale: 1.0},
+		},
 	}
 
 	for _, alg := range builtins {
@@ -421,6 +448,9 @@ type calcOptions struct {
 	IncludeHumanDesign   bool
 	IncludeDestinyMatrix bool
 	MatrixCompat         bool
+	IncludeAstrocarto    bool
+	IncludeBaZi          bool
+	IncludePythagoras    bool
 	AvestanAspects       bool
 }
 
@@ -783,6 +813,18 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 			matrix = ComputeDestinyMatrix(input.Date.UTC(), input.LocalDate, eventTime)
 		}
 	}
+	var astrocarto *domain.AstrocartoInfo
+	if opts.IncludeAstrocarto {
+		astrocarto = ComputeAstrocartography(input.Date.UTC())
+	}
+	var bazi *domain.BaZiInfo
+	if opts.IncludeBaZi {
+		bazi = ComputeBaZi(input.Date.UTC(), input.LocalDate, input.TimeUnknown)
+	}
+	var pythagoras *domain.PythagorasInfo
+	if opts.IncludePythagoras {
+		pythagoras = ComputePythagoras(input.Date.UTC(), input.LocalDate, input.PersonName)
+	}
 
 	return domain.ChartResult{
 		Input:              input,
@@ -811,6 +853,9 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		Vedic:              vedic,
 		HumanDesign:        hd,
 		DestinyMatrix:      matrix,
+		Astrocarto:         astrocarto,
+		BaZi:               bazi,
+		Pythagoras:         pythagoras,
 	}, nil
 }
 

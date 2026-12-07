@@ -170,6 +170,33 @@ func RenderMarkdown(res domain.ChartResult) string {
 			}
 		}
 	}
+	if ac := res.Astrocarto; ac != nil {
+		b.WriteString("\n## Астрокартография (Города силы)\n\n")
+		for _, c := range ac.TopCities {
+			b.WriteString(fmt.Sprintf("- **%s (%s)** — %s %s (орбис %.2f°): %s\n", c.City, c.Country, c.Symbol, c.Body, c.Orb, c.Theme))
+		}
+	}
+	if bz := res.BaZi; bz != nil {
+		b.WriteString("\n## Ба Цзы (4 Столпа Судьбы и У-Син)\n\n")
+		b.WriteString(fmt.Sprintf("- **Господин Дня:** %s\n", bz.DayMaster))
+		b.WriteString("| Столп | Небесный ствол | Земная ветвь |\n|---|---|---|\n")
+		for _, p := range bz.Pillars {
+			b.WriteString(fmt.Sprintf("| %s | %s (%s %s) | %s (%s, %s) |\n", p.Label, p.Stem, p.StemElement, p.StemPolarity, p.Branch, p.BranchAnimal, p.BranchElement))
+		}
+		b.WriteString(fmt.Sprintf("\n- **У-Син:** Дерево %d · Огонь %d · Земля %d · Металл %d · Вода %d\n",
+			bz.WuXing["Дерево"], bz.WuXing["Огонь"], bz.WuXing["Земля"], bz.WuXing["Металл"], bz.WuXing["Вода"]))
+	}
+	if py := res.Pythagoras; py != nil {
+		b.WriteString("\n## Квадрат Пифагора\n\n")
+		b.WriteString(fmt.Sprintf("- **Число жизненного пути:** %d · **Рабочие числа:** %d, %d, %d, %d\n",
+			py.LifePath, py.WorkingNumbers[0], py.WorkingNumbers[1], py.WorkingNumbers[2], py.WorkingNumbers[3]))
+		if py.NameSummary != "" {
+			b.WriteString("- " + py.NameSummary + "\n")
+		}
+		for _, c := range py.Cells {
+			b.WriteString(fmt.Sprintf("- **%d (%s):** %s\n", c.Digit, c.Title, c.Value))
+		}
+	}
 
 	return b.String()
 }

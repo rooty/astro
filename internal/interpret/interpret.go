@@ -388,6 +388,43 @@ func Build(res domain.ChartResult) Report {
 	if res.DestinyMatrix != nil {
 		sections = append(sections, buildDestinyMatrixSections(res.DestinyMatrix)...)
 	}
+	if res.Astrocarto != nil {
+		var items []string
+		for i, c := range res.Astrocarto.TopCities {
+			if i >= 8 {
+				break
+			}
+			items = append(items, fmt.Sprintf("%s (%s): линия %s %s (%s, орбис %.2f°) — %s.", c.City, c.Country, c.Symbol, c.Body, c.Angle, c.Orb, c.Theme))
+		}
+		if len(items) > 0 {
+			sections = append(sections, Section{Title: "Астрокартография: ключевые города силы", Items: items})
+		}
+	}
+	if res.BaZi != nil {
+		bz := res.BaZi
+		items := []string{bz.Summary}
+		for _, p := range bz.Pillars {
+			items = append(items, fmt.Sprintf("%s: %s (%s %s) / %s (%s, %s).", p.Label, p.Stem, p.StemElement, p.StemPolarity, p.Branch, p.BranchAnimal, p.BranchElement))
+		}
+		items = append(items, fmt.Sprintf("Баланс У-Син: Дерево %d, Огонь %d, Земля %d, Металл %d, Вода %d.",
+			bz.WuXing["Дерево"], bz.WuXing["Огонь"], bz.WuXing["Земля"], bz.WuXing["Металл"], bz.WuXing["Вода"]))
+		sections = append(sections, Section{Title: "Ба Цзы: 4 Столпа Судьбы и У-Син", Items: items})
+	}
+	if res.Pythagoras != nil {
+		py := res.Pythagoras
+		items := []string{
+			fmt.Sprintf("Число жизненного пути: %d · Рабочие числа: %d, %d, %d, %d.", py.LifePath, py.WorkingNumbers[0], py.WorkingNumbers[1], py.WorkingNumbers[2], py.WorkingNumbers[3]),
+		}
+		if py.NameSummary != "" {
+			items = append(items, py.NameSummary)
+		}
+		for _, l := range py.Lines {
+			if l.Count >= 4 {
+				items = append(items, fmt.Sprintf("Сильная линия «%s» (баллов: %d) — %s", l.Name, l.Count, l.Meaning))
+			}
+		}
+		sections = append(sections, Section{Title: "Квадрат Пифагора и Психоматрица", Items: items})
+	}
 
 	headline := fmt.Sprintf("Подробная интерпретация (%s)", res.AlgorithmName)
 	return Report{

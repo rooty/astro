@@ -393,6 +393,11 @@
       color: var(--muted);
       font-size: 0.78rem;
     }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      header, form.panel, .profile-bar, .no-print, .export-link { display: none !important; }
+      .card, .panel { border-color: #cbd5e1 !important; background: #ffffff !important; color: #000000 !important; break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -404,8 +409,10 @@
       </div>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <span class="badge" title="Версия релиза">{{.Version}}</span>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
         <a class="export-link" href="/divination">🔮 Гадания</a>
         <a class="export-link" href="/guide">📖 Справка</a>
+        <button class="btn-secondary" type="button" onclick="window.print()" title="Печать / Сохранить как PDF">🖨️ Печать / PDF</button>
         <button id="theme-toggle" class="btn-secondary" type="button" title="Переключить тему">🌙 Тёмная</button>
         {{if .User}}
           <div style="display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem;">
@@ -663,9 +670,15 @@
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <a class="export-link" href="/export/md?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}">Скачать MD (для AI)</a>
+            <button type="button" class="btn-secondary no-print" style="padding: 4px 10px; font-size: 0.82rem;" onclick="copyAIPrompt(this)">📋 Промпт для AI</button>
+            {{if $.AIEnabled}}
+              <button type="button" class="btn-secondary no-print" style="padding: 4px 10px; font-size: 0.82rem;" onclick="runAISynthesis(this)">✨ AI-разбор</button>
+            {{end}}
+            <textarea class="report-md-raw" style="display:none;">{{.ReportMD}}</textarea>
             <span class="badge">{{.Chart.AlgorithmName}}</span>
           </div>
         </div>
+        <div class="ai-output card" style="display:none; margin-bottom: 16px; white-space: pre-wrap; font-size: 0.92rem;"></div>
 
         {{if or $.Form.ShowWheel $.Form.ShowBalance $.Form.ShowAspectGrid}}
           <div class="charts-grid">
@@ -704,6 +717,33 @@
                   {{.DestinyMatrixSVG}}
                 </div>
               {{end}}
+              {{if .AstrocartoSVG}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Астрокартография (Города силы)</h3>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&kind=astrocarto">Скачать SVG</a>
+                  </div>
+                  {{.AstrocartoSVG}}
+                </div>
+              {{end}}
+              {{if .BaZiSVG}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Ба Цзы: 4 Столпа Судьбы</h3>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&kind=bazi">Скачать SVG</a>
+                  </div>
+                  {{.BaZiSVG}}
+                </div>
+              {{end}}
+              {{if .PythagorasSVG}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Квадрат Пифагора и Судьба/Воля</h3>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&kind=pythagoras">Скачать SVG</a>
+                  </div>
+                  {{.PythagorasSVG}}
+                </div>
+              {{end}}
             {{end}}
             {{if and $.Form.ShowBalance (not .NatalWheelSVG)}}
               <div class="card">
@@ -733,6 +773,92 @@
               <div style="max-width: 620px;">{{.BalanceSVG}}</div>
             </div>
           {{end}}
+        {{end}}
+
+        {{if .Chart.Astrocarto}}
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-head"><h3>Топ городов силы (Астрокартография)</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Город</th><th>Страна</th><th>Линия</th><th>Орбис</th><th>Тема реализации</th></tr></thead>
+                <tbody>
+                  {{range .Chart.Astrocarto.TopCities}}
+                    <tr>
+                      <td><strong>{{.City}}</strong></td>
+                      <td>{{.Country}}</td>
+                      <td>{{.Symbol}} {{.Body}} ({{.Angle}})</td>
+                      <td>{{printf "%.2f" .Orb}}°</td>
+                      <td style="white-space: normal;">{{.Theme}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {{end}}
+
+        {{if .Chart.BaZi}}
+          <div class="tables-grid" style="margin-bottom: 20px;">
+            <div class="card">
+              <div class="card-head"><h3>4 Столпа Судьбы (Ба Цзы)</h3><span class="badge">{{.Chart.BaZi.DayMaster}}</span></div>
+              <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted);">{{.Chart.BaZi.Summary}}</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Столп</th><th>Небесный ствол</th><th>Земная ветвь</th></tr></thead>
+                  <tbody>
+                    {{range .Chart.BaZi.Pillars}}
+                      <tr><td><strong>{{.Label}}</strong></td><td>{{.Stem}} ({{.StemElement}} {{.StemPolarity}})</td><td>{{.Branch}} ({{.BranchAnimal}}, {{.BranchElement}})</td></tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>10-летние такты удачи (Да Юнь)</h3></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Возраст</th><th>Столп</th><th>Стихии</th></tr></thead>
+                  <tbody>
+                    {{range .Chart.BaZi.LuckCycles}}
+                      <tr><td><strong>{{.AgeRange}}</strong></td><td>{{.Pillar}}</td><td>{{.Element}}</td></tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        {{end}}
+
+        {{if .Chart.Pythagoras}}
+          <div class="tables-grid" style="margin-bottom: 20px;">
+            <div class="card">
+              <div class="card-head"><h3>Психоматрица (Квадрат Пифагора)</h3><span class="badge">Путь: {{.Chart.Pythagoras.LifePath}}</span></div>
+              {{if .Chart.Pythagoras.NameSummary}}<p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--accent);">{{.Chart.Pythagoras.NameSummary}}</p>{{end}}
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Цифра</th><th>Сфера</th><th>Значение</th><th>Описание</th></tr></thead>
+                  <tbody>
+                    {{range .Chart.Pythagoras.Cells}}
+                      <tr><td><strong>{{.Digit}}</strong></td><td>{{.Title}}</td><td><strong>{{.Value}}</strong></td><td style="white-space: normal; font-size: 0.84rem; color: var(--muted);">{{.Meaning}}</td></tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>8 линий психоматрицы</h3></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Линия</th><th>Сила</th><th>Значение</th></tr></thead>
+                  <tbody>
+                    {{range .Chart.Pythagoras.Lines}}
+                      <tr><td><strong>{{.Name}}</strong></td><td><span class="badge">{{.Count}}</span></td><td style="white-space: normal; font-size: 0.84rem; color: var(--muted);">{{.Meaning}}</td></tr>
+                    {{end}}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         {{end}}
 
         {{if .Chart.DestinyMatrix}}
@@ -1175,6 +1301,44 @@
         }
       });
     })();
+
+    function copyAIPrompt(btn) {
+      const block = btn.closest('.result-block');
+      const mdEl = block ? block.querySelector('.report-md-raw') : null;
+      if (!mdEl) return;
+      const prompt = 'Ты опытный астролог и аналитик. Сделай структурированный, практичный и бережный синтез на русском языке по этим данным расчёта:\n\n' + mdEl.value;
+      navigator.clipboard.writeText(prompt).then(function () {
+        const old = btn.textContent;
+        btn.textContent = '✅ Скопировано!';
+        setTimeout(function () { btn.textContent = old; }, 2000);
+      });
+    }
+
+    async function runAISynthesis(btn) {
+      const block = btn.closest('.result-block');
+      const mdEl = block ? block.querySelector('.report-md-raw') : null;
+      const out = block ? block.querySelector('.ai-output') : null;
+      if (!mdEl || !out) return;
+      btn.disabled = true;
+      const old = btn.textContent;
+      btn.textContent = '⏳ Думаю...';
+      try {
+        const resp = await fetch('/api/ai/interpret', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report_md: mdEl.value })
+        });
+        const data = await resp.json();
+        out.style.display = 'block';
+        out.textContent = data.synthesis || data.error || 'Ошибка AI-ответа';
+      } catch (e) {
+        out.style.display = 'block';
+        out.textContent = 'Ошибка соединения с AI-обработчиком.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    }
   </script>
 </body>
 </html>

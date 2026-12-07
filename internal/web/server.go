@@ -12,6 +12,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"astro-service/internal/ai"
 	"astro-service/internal/algorithms"
 	"astro-service/internal/auth"
 	"astro-service/internal/domain"
@@ -60,6 +61,9 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("GET /guide", s.handleGuide)
+	mux.HandleFunc("GET /calendar", s.handleCalendar)
+	mux.HandleFunc("GET /calendar/ics", s.handleCalendarICS)
+	mux.HandleFunc("POST /api/ai/interpret", s.handleAPIAIInterpret)
 	mux.HandleFunc("GET /divination", s.handleDivination)
 	mux.HandleFunc("POST /divination", s.handleDivination)
 	mux.HandleFunc("POST /divination/delete", s.handleDeleteDivination)
@@ -132,12 +136,17 @@ type renderedResult struct {
 	BalanceSVG       template.HTML
 	AspectGridSVG    template.HTML
 	DestinyMatrixSVG template.HTML
+	AstrocartoSVG    template.HTML
+	BaZiSVG          template.HTML
+	PythagorasSVG    template.HTML
+	ReportMD         string
 	Interpretation   interpret.Report
 }
 
 type pageData struct {
 	Version          string
 	User             *auth.User
+	AIEnabled        bool
 	Profiles         []store.Profile
 	ActiveProfile    *store.Profile
 	ActiveCalcID     string
@@ -257,6 +266,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data := pageData{
 		Version:       version.Version,
 		User:          user,
+		AIEnabled:     ai.Configured(),
 		Profiles:      profiles,
 		ActiveProfile: activeProfile,
 		ActiveCalcID:  calcID,
@@ -360,12 +370,18 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	personName := strings.TrimSpace(q.Get("person_name"))
+	if personName == "" && activeProfile != nil {
+		personName = activeProfile.Name
+	}
+
 	savedCount := 0
 	shouldSave := s.store != nil && activeProfile != nil && (q.Has("dates") || q.Get("run") == "1")
 	for _, inp := range inputs {
 		inp.EventDate = eventPtr
 		inp.PartnerDate = partnerPtr
 		inp.LocalPartnerDate = localPartnerDate
+		inp.PersonName = personName
 		if timeUnknown {
 			inp.TimeUnknown = true
 		}
@@ -417,6 +433,10 @@ func toRenderedResult(res domain.ChartResult, loc *time.Location) renderedResult
 		BalanceSVG:       template.HTML(render.RenderBalanceSVG(res)),
 		AspectGridSVG:    template.HTML(render.RenderAspectGridSVG(res)),
 		DestinyMatrixSVG: template.HTML(render.RenderDestinyMatrixSVG(res)),
+		AstrocartoSVG:    template.HTML(render.RenderAstrocartoSVG(res)),
+		BaZiSVG:          template.HTML(render.RenderBaZiSVG(res)),
+		PythagorasSVG:    template.HTML(render.RenderPythagorasSVG(res)),
+		ReportMD:         render.RenderMarkdown(res),
 		Interpretation:   interpret.Build(res),
 	}
 }
@@ -730,6 +750,21 @@ func writeSVG(w http.ResponseWriter, kind string, res domain.ChartResult) {
 		svg = render.RenderAspectGridSVG(res)
 	case "destiny_matrix":
 		svg = render.RenderDestinyMatrixSVG(res)
+		if svg == "" {
+			svg = render.RenderWheelSVG(res)
+		}
+	case "astrocarto":
+		svg = render.RenderAstrocartoSVG(res)
+		if svg == "" {
+			svg = render.RenderWheelSVG(res)
+		}
+	case "bazi":
+		svg = render.RenderBaZiSVG(res)
+		if svg == "" {
+			svg = render.RenderWheelSVG(res)
+		}
+	case "pythagoras":
+		svg = render.RenderPythagorasSVG(res)
 		if svg == "" {
 			svg = render.RenderWheelSVG(res)
 		}

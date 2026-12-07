@@ -20,8 +20,8 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 33 {
-		t.Fatalf("expected 33 algorithms, got %d", len(list))
+	if len(list) != 36 {
+		t.Fatalf("expected 36 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
@@ -385,5 +385,28 @@ func TestDestinyMatrixExact19920714(t *testing.T) {
 	compat := ComputeDestinyMatrixCompat(birth, "1992-07-14", partner, "1994-03-08", ev)
 	if !compat.IsCompatibility || len(compat.CompatContexts) != 3 {
 		t.Fatalf("expected 3 compatibility contexts, got %+v", compat.CompatContexts)
+	}
+}
+
+func TestAstrocartoBaZiAndPythagoras(t *testing.T) {
+	birth := time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC)
+
+	ac := ComputeAstrocartography(birth)
+	if ac == nil || len(ac.Lines) < 20 || len(ac.TopCities) == 0 {
+		t.Fatalf("unexpected astrocartography output: %+v", ac)
+	}
+
+	// BaZi Day Pillar on 2000-01-01 must be 戊午 (Earth Yang / Horse)
+	bz2k := ComputeBaZi(time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC), "2000-01-01", false)
+	if bz2k == nil || len(bz2k.Pillars) != 4 {
+		t.Fatalf("expected 4 BaZi pillars, got %+v", bz2k)
+	}
+	if bz2k.Pillars[2].Stem != "戊 У" || bz2k.Pillars[2].Branch != "午 У" {
+		t.Fatalf("expected 2000-01-01 Day Pillar 戊 У / 午 У, got %s / %s", bz2k.Pillars[2].Stem, bz2k.Pillars[2].Branch)
+	}
+
+	py := ComputePythagoras(birth, "1992-07-14", "Виталий")
+	if py == nil || len(py.Cells) != 9 || len(py.Lines) != 8 || len(py.FateCurve) != 7 || py.NameNumber == 0 {
+		t.Fatalf("unexpected Pythagoras output: %+v", py)
 	}
 }

@@ -174,8 +174,10 @@
         <p>{{.DateFormatted}}{{if .City}} · {{.City}}{{end}} — {{.Result.Chart.Summary}}</p>
       </div>
       <div style="display: flex; align-items: center; gap: 10px;">
+        <a class="export-link" href="/calendar">📅 Календарь</a>
         <a class="export-link" href="/divination">🔮 Гадания</a>
         <a class="export-link" href="/guide">📖 Справка</a>
+        <button class="btn-secondary" type="button" onclick="window.print()">🖨️ PDF</button>
         <a class="export-link" href="/share/{{.Token}}/md">Скачать MD (для AI)</a>
         <span class="badge" title="Версия релиза">{{.Version}}</span>
         <button id="theme-toggle" class="btn-secondary" type="button" title="Переключить тему">🌙 Тёмная</button>
@@ -216,6 +218,33 @@
             <a class="export-link" href="/share/{{.Token}}/svg?kind=destiny_matrix">Скачать SVG</a>
           </div>
           {{.Result.DestinyMatrixSVG}}
+        </div>
+      {{end}}
+      {{if .Result.AstrocartoSVG}}
+        <div class="card">
+          <div class="card-head">
+            <h3>Астрокартография (Города силы)</h3>
+            <a class="export-link" href="/share/{{.Token}}/svg?kind=astrocarto">Скачать SVG</a>
+          </div>
+          {{.Result.AstrocartoSVG}}
+        </div>
+      {{end}}
+      {{if .Result.BaZiSVG}}
+        <div class="card">
+          <div class="card-head">
+            <h3>Ба Цзы: 4 Столпа Судьбы</h3>
+            <a class="export-link" href="/share/{{.Token}}/svg?kind=bazi">Скачать SVG</a>
+          </div>
+          {{.Result.BaZiSVG}}
+        </div>
+      {{end}}
+      {{if .Result.PythagorasSVG}}
+        <div class="card">
+          <div class="card-head">
+            <h3>Квадрат Пифагора</h3>
+            <a class="export-link" href="/share/{{.Token}}/svg?kind=pythagoras">Скачать SVG</a>
+          </div>
+          {{.Result.PythagorasSVG}}
         </div>
       {{end}}
       {{if not .Result.NatalWheelSVG}}

@@ -14,6 +14,7 @@ type BirthInput struct {
 	Latitude         float64    `json:"latitude"`
 	Longitude        float64    `json:"longitude"`
 	Label            string     `json:"label,omitempty"`
+	PersonName       string     `json:"person_name,omitempty"`
 }
 
 // Element represents one of the four classical elements.
@@ -217,6 +218,89 @@ type DestinyMatrixInfo struct {
 	CompatContexts []MatrixCompatibilityContext `json:"compat_contexts,omitempty"`
 }
 
+// AstrocartoLine represents a planetary MC/IC/ASC/DSC line across Earth coordinates [lon, lat].
+type AstrocartoLine struct {
+	Body   string       `json:"body"`
+	Symbol string       `json:"symbol"`
+	Angle  string       `json:"angle"`
+	Color  string       `json:"color"`
+	Points [][2]float64 `json:"points"`
+}
+
+// CityPowerHit describes a city lying close to a planetary astrocartography line.
+type CityPowerHit struct {
+	City    string  `json:"city"`
+	Country string  `json:"country"`
+	Lat     float64 `json:"lat"`
+	Lon     float64 `json:"lon"`
+	Body    string  `json:"body"`
+	Symbol  string  `json:"symbol"`
+	Angle   string  `json:"angle"`
+	Orb     float64 `json:"orb"`
+	Theme   string  `json:"theme"`
+}
+
+// AstrocartoInfo holds world planetary lines and top matching cities of power.
+type AstrocartoInfo struct {
+	Lines     []AstrocartoLine `json:"lines"`
+	TopCities []CityPowerHit   `json:"top_cities"`
+}
+
+// BaZiPillar represents one of the Chinese Four Pillars (Stem + Branch).
+type BaZiPillar struct {
+	Label         string `json:"label"`
+	Stem          string `json:"stem"`
+	StemElement   string `json:"stem_element"`
+	StemPolarity  string `json:"stem_polarity"`
+	Branch        string `json:"branch"`
+	BranchAnimal  string `json:"branch_animal"`
+	BranchElement string `json:"branch_element"`
+}
+
+// BaZiLuckCycle describes one 10-year BaZi Luck Pillar (Da Yun).
+type BaZiLuckCycle struct {
+	AgeRange string `json:"age_range"`
+	Pillar   string `json:"pillar"`
+	Element  string `json:"element"`
+}
+
+// BaZiInfo holds Chinese Four Pillars of Destiny and Five Elements (Wu Xing) balance.
+type BaZiInfo struct {
+	DayMaster        string          `json:"day_master"`
+	DayMasterElement string          `json:"day_master_element"`
+	Pillars          []BaZiPillar    `json:"pillars"`
+	WuXing           map[string]int  `json:"wu_xing"`
+	LuckCycles       []BaZiLuckCycle `json:"luck_cycles"`
+	Summary          string          `json:"summary"`
+}
+
+// PythagorasCell describes one cell (digits 1..9) in the Pythagoras Psychomatrix.
+type PythagorasCell struct {
+	Digit   int    `json:"digit"`
+	Value   string `json:"value"`
+	Title   string `json:"title"`
+	Meaning string `json:"meaning"`
+}
+
+// PythagorasLine describes one row, column, or diagonal total in the Psychomatrix.
+type PythagorasLine struct {
+	Name    string `json:"name"`
+	Count   int    `json:"count"`
+	Meaning string `json:"meaning"`
+}
+
+// PythagorasInfo holds the Pythagoras Psychomatrix, Fate/Will curve, and Name Numerology.
+type PythagorasInfo struct {
+	WorkingNumbers [4]int           `json:"working_numbers"`
+	LifePath       int              `json:"life_path"`
+	Cells          []PythagorasCell `json:"cells"`
+	Lines          []PythagorasLine `json:"lines"`
+	FateCurve      []int            `json:"fate_curve"`
+	WillCurve      []int            `json:"will_curve"`
+	NameNumber     int              `json:"name_number,omitempty"`
+	NameSummary    string           `json:"name_summary,omitempty"`
+}
+
 // Aspect describes an angular relationship between two celestial bodies.
 type Aspect struct {
 	BodyA     string  `json:"body_a"`
@@ -340,6 +424,9 @@ type ChartResult struct {
 	Vedic              *VedicInfo          `json:"vedic,omitempty"`
 	HumanDesign        *HumanDesignInfo    `json:"human_design,omitempty"`
 	DestinyMatrix      *DestinyMatrixInfo  `json:"destiny_matrix,omitempty"`
+	Astrocarto         *AstrocartoInfo     `json:"astrocarto,omitempty"`
+	BaZi               *BaZiInfo           `json:"bazi,omitempty"`
+	Pythagoras         *PythagorasInfo     `json:"pythagoras,omitempty"`
 }
 
 // AlgorithmInfo describes a selectable calculation algorithm.

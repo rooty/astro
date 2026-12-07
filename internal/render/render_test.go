@@ -84,4 +84,32 @@ func TestRenderers(t *testing.T) {
 	if !strings.HasPrefix(matSVG, "<svg") || !strings.Contains(matSVG, "matrix-svg") {
 		t.Fatal("invalid destiny matrix SVG output")
 	}
+
+	for _, tc := range []struct {
+		algo string
+		fn   func(domain.ChartResult) string
+		cls  string
+	}{
+		{"astrocartography", RenderAstrocartoSVG, "astrocarto-svg"},
+		{"bazi", RenderBaZiSVG, "bazi-svg"},
+		{"pythagoras", RenderPythagorasSVG, "pythagoras-svg"},
+	} {
+		a, ok := reg.Get(tc.algo)
+		if !ok {
+			t.Fatalf("missing %s", tc.algo)
+		}
+		r, err := a.Calculate(domain.BirthInput{
+			Date:       time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC),
+			LocalDate:  "1992-07-14",
+			PersonName: "Виталий",
+			HasTime:    true,
+		})
+		if err != nil {
+			t.Fatalf("%s failed: %v", tc.algo, err)
+		}
+		s := tc.fn(r)
+		if !strings.HasPrefix(s, "<svg") || !strings.Contains(s, tc.cls) {
+			t.Fatalf("invalid SVG for %s", tc.algo)
+		}
+	}
 }

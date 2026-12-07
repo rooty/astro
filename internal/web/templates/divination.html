@@ -145,7 +145,9 @@
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <span class="badge">{{.Version}}</span>
         <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
         <a class="export-link" href="/guide">📖 Справка</a>
+        <button class="btn-secondary" type="button" onclick="window.print()">🖨️ PDF</button>
         <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
         {{if .User}}
           <span class="badge">{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</span>
@@ -218,6 +220,7 @@
             {{if .Result.Items}}<button type="button" id="reveal-all-btn" class="btn-secondary">✨ Открыть все</button>{{end}}
             <button type="button" id="dl-svg-btn" class="btn-secondary">Скачать SVG</button>
             <button type="button" id="dl-md-btn" class="btn-secondary">Скачать MD (для AI)</button>
+            <button type="button" id="copy-ai-btn" class="btn-secondary">📋 Промпт для AI</button>
           </div>
         </div>
 
@@ -407,6 +410,19 @@
           a.href = URL.createObjectURL(blob);
           a.download = 'divination-' + (sysInput.value || 'spread') + '.md';
           a.click();
+        });
+      }
+      const copyAi = document.getElementById('copy-ai-btn');
+      if (copyAi) {
+        copyAi.addEventListener('click', function () {
+          const raw = document.getElementById('result-md-data').textContent;
+          let md = '';
+          try { md = JSON.parse(raw); } catch (e) { md = raw; }
+          const prompt = 'Ты опытный таролог/рунолог и астролог. Дай глубокую и практичную трактовку расклада:\n\n' + md;
+          navigator.clipboard.writeText(prompt).then(function () {
+            copyAi.textContent = '✅ Скопировано!';
+            setTimeout(function () { copyAi.textContent = '📋 Промпт для AI'; }, 2000);
+          });
         });
       }
     })();

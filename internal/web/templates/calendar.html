@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Астрокалендарь и подбор дат — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #020617; --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      --surface: #0f172a; --surface-2: #1e293b; --border: #334155; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #38bdf8; --accent-2: #818cf8; --danger: #f87171; --good: #22c55e;
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc; --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff; --surface-2: #f1f5f9; --border: #cbd5e1; --text: #0f172a;
+      --muted: #475569; --accent: #0284c7; --accent-2: #4f46e5; --danger: #dc2626; --good: #16a34a;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2; --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7; --surface-2: #efe6d5; --border: #d4c4a8; --text: #2c2216;
+      --muted: #6b5842; --accent: #9a5b13; --accent-2: #b45309; --danger: #b91c1c; --good: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg-grad); color: var(--text); min-height: 100vh; line-height: 1.45; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+    header h1 { margin: 0 0 6px; font-size: 1.65rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .panel, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 20px; }
+    .badge { display: inline-block; background: var(--surface-2); border: 1px solid var(--border); color: var(--accent); padding: 3px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .export-link, .btn-secondary { color: var(--accent); background: var(--surface-2); text-decoration: none; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0f172a; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 8px 10px; font-size: 0.92rem; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 8px; }
+    .cal-wrap { overflow-x: auto; }
+    .cal-head { text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--muted); padding: 6px 0; text-transform: uppercase; }
+    .cal-day { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 9px; min-height: 112px; display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; }
+    .cal-day.good { border-color: var(--good); }
+    .cal-day.tense { border-color: var(--danger); }
+    .top-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .top-pick { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .panel, .card, .cal-day { border-color: #cbd5e1 !important; background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>📅 Астрокалендарь и подбор дат</h1>
+        <p>Фазы Луны, затмения, ретро-окна, личные транзиты и экспорт событий в <code>.ics</code>.</p>
+      </div>
+      <div class="no-print" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/divination">🔮 Гадания</a>
+        <a class="export-link" href="/guide">📖 Справка</a>
+        <button class="btn-secondary" type="button" onclick="window.print()">🖨️ Печать / PDF</button>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    <form class="panel no-print" method="GET" action="/calendar">
+      <div class="grid-form">
+        <div>
+          <label for="profile_id">Профиль (для личных транзитов)</label>
+          <select id="profile_id" name="profile_id">
+            <option value="">— Общий календарь (без натала) —</option>
+            {{range .Profiles}}
+              <option value="{{.ID}}" {{if eq $.ProfileID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div>
+          <label for="goal">Задача (элективная астрология)</label>
+          <select id="goal" name="goal">
+            {{range .Goals}}
+              <option value="{{.ID}}" {{if eq $.Goal .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div>
+          <label for="month">Месяц</label>
+          <input id="month" name="month" type="number" min="1" max="12" value="{{.Month}}" />
+        </div>
+        <div>
+          <label for="year">Год</label>
+          <input id="year" name="year" type="number" min="1900" max="2100" value="{{.Year}}" />
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn-primary" type="submit">Показать</button>
+          <a class="export-link" href="/calendar/ics?profile_id={{.ProfileID}}&year={{.Year}}&month={{.Month}}&goal={{.Goal}}">📥 В календарь (.ics)</a>
+        </div>
+      </div>
+    </form>
+
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 1.25rem;">{{.Calendar.MonthName}} {{.Calendar.Year}} · {{.Calendar.GoalName}}</h2>
+        <div class="no-print" style="display: flex; gap: 8px;">
+          <a class="export-link" href="/calendar?profile_id={{.ProfileID}}&year={{.PrevYear}}&month={{.PrevMonth}}&goal={{.Goal}}">← Пред.</a>
+          <a class="export-link" href="/calendar?profile_id={{.ProfileID}}&year={{.NextYear}}&month={{.NextMonth}}&goal={{.Goal}}">След. →</a>
+        </div>
+      </div>
+
+      <h3 style="margin: 0 0 10px; font-size: 1rem;">Топ-5 лучших дат месяца</h3>
+      <div class="top-grid" style="margin-bottom: 18px;">
+        {{range .Calendar.TopDates}}
+          <div class="top-pick">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong>{{.Date}}</strong>
+              <span class="badge" style="color: var(--good);">{{.Score}}/100</span>
+            </div>
+            <div style="font-size: 0.82rem; color: var(--muted);">{{range $i, $r := .Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</div>
+          </div>
+        {{end}}
+      </div>
+
+      <div class="cal-wrap">
+        <div class="cal-grid">
+          <div class="cal-head">Пн</div><div class="cal-head">Вт</div><div class="cal-head">Ср</div><div class="cal-head">Чт</div><div class="cal-head">Пт</div><div class="cal-head">Сб</div><div class="cal-head">Вс</div>
+          {{range .LeadingBlanks}}<div></div>{{end}}
+          {{range .Calendar.Days}}
+            <div class="cal-day {{if ge .Score 80}}good{{else if lt .Score 50}}tense{{end}}">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size: 0.95rem;">{{.Day}}</strong>
+                <span class="badge" style="padding:1px 6px; font-size:0.72rem;">{{.Score}}</span>
+              </div>
+              <div>{{.MoonPhase}} ({{.MoonIllum}}%)</div>
+              <div style="color: var(--muted);">{{.LunarDay}}-й л.д. · {{.MoonSign}}</div>
+              <div style="color: var(--muted); font-size: 0.72rem;">{{.Nakshatra}}</div>
+              {{if .Eclipse}}<div style="color: var(--danger); font-weight: 700;">⚠️ {{.Eclipse}}</div>{{end}}
+              {{range .TransitPeaks}}<div style="color: var(--accent); font-size: 0.72rem;">• {{.}}</div>{{end}}
+            </div>
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-toggle');
+      const themes = ['dark', 'light', 'classic'];
+      const labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function sync() {
+        if (!btn) return;
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        btn.textContent = labels[cur] || labels.dark;
+      }
+      sync();
+      if (btn) {
+        btn.addEventListener('click', function () {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          const next = themes[(themes.indexOf(cur) + 1) % themes.length];
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('astro_theme', next); } catch (e) {}
+          sync();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

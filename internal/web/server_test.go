@@ -463,3 +463,34 @@ func TestDivinationRoutesAndPublicShare(t *testing.T) {
 		t.Fatalf("expected 200 on /share-div/%s/md, got %d", tok, recPubMD.Code)
 	}
 }
+
+func TestCalendarICSAndAIEndpoints(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	handler := srv.Routes()
+
+	recCal := httptest.NewRecorder()
+	handler.ServeHTTP(recCal, httptest.NewRequest(http.MethodGet, "/calendar?year=2026&month=12&goal=business", nil))
+	if recCal.Code != http.StatusOK || !strings.Contains(recCal.Body.String(), "Декабрь 2026") {
+		t.Fatalf("expected 200 on /calendar, got %d", recCal.Code)
+	}
+
+	recICS := httptest.NewRecorder()
+	handler.ServeHTTP(recICS, httptest.NewRequest(http.MethodGet, "/calendar/ics?year=2026&month=12&goal=business", nil))
+	if recICS.Code != http.StatusOK || !strings.Contains(recICS.Body.String(), "BEGIN:VCALENDAR") {
+		t.Fatalf("expected 200 and VCALENDAR on /calendar/ics, got %d", recICS.Code)
+	}
+
+	// AI endpoint returns 503 with clear JSON error when no API key is set in env
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("OPENAI_API_KEY", "")
+	reqAI := httptest.NewRequest(http.MethodPost, "/api/ai/interpret", bytes.NewBufferString(`{"report_md":"# Test"}`))
+	recAI := httptest.NewRecorder()
+	handler.ServeHTTP(recAI, reqAI)
+	if recAI.Code != http.StatusServiceUnavailable || !strings.Contains(recAI.Body.String(), "GEMINI_API_KEY") {
+		t.Fatalf("expected 503 when AI keys unset, got %d: %s", recAI.Code, recAI.Body.String())
+	}
+}

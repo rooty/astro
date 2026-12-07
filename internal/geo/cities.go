@@ -218,3 +218,10 @@ func Search(query string, limit int) []City {
 	}
 	return out
 }
+
+// AllCities returns a copy of all built-in cities with coordinates and timezones.
+func AllCities() []City {
+	out := make([]City, len(cities))
+	copy(out, cities)
+	return out
+}
