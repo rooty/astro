@@ -422,7 +422,7 @@
             <label for="dates">Даты рождения (местное время — по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
             <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
               <input id="pick-date" type="date" style="width: auto; flex: 1; min-width: 140px;" />
-              <input id="pick-time" type="time" value="12:00" style="width: auto; min-width: 110px;" />
+              <input id="pick-time" type="text" inputmode="numeric" maxlength="5" placeholder="ЧЧ:ММ" value="12:00" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-часовой формат: ЧЧ:ММ (00:00–23:59)" style="width: 86px; text-align: center;" />
               <button id="add-date-btn" class="btn-secondary" type="button">+ Добавить дату</button>
             </div>
             <textarea id="dates" name="dates" placeholder="1992-07-14 09:30">{{.Form.DatesRaw}}</textarea>
@@ -483,7 +483,7 @@
             <label for="dates">Даты рождения (местное время — по одной на строке: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)</label>
             <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
               <input id="pick-date" type="date" style="width: auto; flex: 1; min-width: 140px;" />
-              <input id="pick-time" type="time" value="12:00" style="width: auto; min-width: 110px;" />
+              <input id="pick-time" type="text" inputmode="numeric" maxlength="5" placeholder="ЧЧ:ММ" value="12:00" pattern="^([01]\d|2[0-3]):[0-5]\d$" title="24-часовой формат: ЧЧ:ММ (00:00–23:59)" style="width: 86px; text-align: center;" />
               <button id="add-date-btn" class="btn-secondary" type="button">+ Добавить дату</button>
             </div>
             <textarea id="dates" name="dates" placeholder="1992-07-14 09:30&#10;1988-11-03 18:15">{{.Form.DatesRaw}}</textarea>
@@ -785,10 +785,27 @@
       const addDateBtn = document.getElementById('add-date-btn');
       const datesArea = document.getElementById('dates');
 
+      if (pickTime) {
+        pickTime.addEventListener('input', function () {
+          let digits = pickTime.value.replace(/\D/g, '').slice(0, 4);
+          if (digits.length >= 3) {
+            pickTime.value = digits.slice(0, 2) + ':' + digits.slice(2);
+          } else {
+            pickTime.value = digits;
+          }
+        });
+      }
+
       if (addDateBtn && pickDate && datesArea) {
         addDateBtn.addEventListener('click', function () {
           if (!pickDate.value) return;
-          const entry = pickTime && pickTime.value ? (pickDate.value + ' ' + pickTime.value) : pickDate.value;
+          let t = pickTime ? pickTime.value.trim() : '';
+          if (t && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) {
+            alert('Укажите время в 24-часовом формате ЧЧ:ММ (например, 09:30 или 21:15)');
+            if (pickTime) pickTime.focus();
+            return;
+          }
+          const entry = t ? (pickDate.value + ' ' + t) : pickDate.value;
           const cur = datesArea.value.trim();
           datesArea.value = cur ? (cur + '\n' + entry) : entry;
         });
