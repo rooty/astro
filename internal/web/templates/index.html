@@ -29,6 +29,8 @@
       --harmonic-yes: #38bdf8;
       --error-text: #fecaca;
       --notice-text: #bbf7d0;
+      --table-stripe: rgba(30, 41, 59, 0.45);
+      --table-hover: rgba(56, 189, 248, 0.10);
     }
     :root[data-theme="light"] {
       --bg: #f8fafc;
@@ -46,6 +48,8 @@
       --harmonic-yes: #0284c7;
       --error-text: #991b1b;
       --notice-text: #166534;
+      --table-stripe: #f1f5f9;
+      --table-hover: #e0f2fe;
     }
     * { box-sizing: border-box; }
     body {
@@ -286,19 +290,36 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
+      font-variant-numeric: tabular-nums;
     }
     th, td {
       text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--surface-2);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
-    th {
+    thead th {
+      background: var(--surface-2);
       color: var(--muted);
       font-weight: 600;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
+    }
+    tbody tr:nth-child(even) {
+      background: var(--table-stripe);
+    }
+    tbody tr:hover {
+      background: var(--table-hover);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .table-wrap table tbody tr:last-child td {
+      border-bottom: none;
     }
     .harmonic-yes { color: var(--harmonic-yes); }
     .harmonic-no { color: var(--danger); }
@@ -518,6 +539,7 @@
           <h3>Сохранённые расчёты: {{.ActiveProfile.Name}} ({{len .ActiveProfile.Calculations}})</h3>
         </div>
         {{if .ActiveProfile.Calculations}}
+          <div class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -562,6 +584,7 @@
               {{end}}
             </tbody>
           </table>
+          </div>
         {{else}}
           <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">У этого пользователя пока нет сохранённых расчётов. Заполните форму выше и нажмите «Построить и сохранить».</p>
         {{end}}
@@ -609,6 +632,7 @@
                   <h3>Положения и афетика</h3>
                   <a class="export-link" href="/export/csv?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=positions">Скачать CSV</a>
                 </div>
+                <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -631,6 +655,7 @@
                     {{end}}
                   </tbody>
                 </table>
+                </div>
               </div>
             {{end}}
 
@@ -640,6 +665,7 @@
                   <h3>Аспекты ({{len .Chart.Aspects}})</h3>
                   <a class="export-link" href="/export/csv?date={{.DateQuery}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=aspects">Скачать CSV</a>
                 </div>
+                <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -662,6 +688,7 @@
                     {{end}}
                   </tbody>
                 </table>
+                </div>
               </div>
             {{end}}
 
@@ -670,6 +697,7 @@
                 <div class="card-head">
                   <h3>Формула души (цепочка диспозиторов)</h3>
                 </div>
+                <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -690,6 +718,7 @@
                     {{end}}
                   </tbody>
                 </table>
+                </div>
               </div>
             {{end}}
           </div>
