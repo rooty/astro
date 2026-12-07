@@ -20,56 +20,106 @@ type Report struct {
 }
 
 var signTraits = map[string]string{
-	"Овен":     "прямолинейность, инициатива, стремление быть первым",
-	"Телец":    "устойчивость, практичность, опора на материальный комфорт",
-	"Близнецы": "любознательность, гибкость ума, потребность в обмене идеями",
-	"Рак":      "глубокая эмоциональность, забота, привязанность к корням и дому",
-	"Лев":      "яркое самовыражение, творческий размах, благородство и лидерство",
-	"Дева":     "внимание к деталям, системность, стремление к пользе и порядку",
-	"Весы":     "поиск гармонии, дипломатичность, важность партнёрства и эстетики",
-	"Скорпион": "интенсивность, проницательность, способность к глубокой трансформации",
-	"Стрелец":  "широта взглядов, поиск смысла, тяга к знаниям и новым горизонтам",
-	"Козерог":  "целеустремлённость, дисциплина, стратегический взгляд на результат",
-	"Водолей":  "независимость, оригинальность, интерес к будущему и единомышленникам",
-	"Рыбы":     "тонкая интуиция, эмпатия, богатый внутренний мир и образность",
+	"Овен":     "прямолинейность, личная инициатива, смелость, стремление действовать сразу и быть первым",
+	"Телец":    "устойчивость, практичность, терпение, опора на качество, комфорт и осязаемый результат",
+	"Близнецы": "любознательность, живость ума, общительность, потребность в информации и разнообразии",
+	"Рак":      "глубокая эмоциональность, заботливость, развитая интуиция, важность дома и близкого круга",
+	"Лев":      "яркое самовыражение, творческий размах, великодушие, потребность в признании и лидерстве",
+	"Дева":     "внимание к деталям, аналитичность, системность, стремление к порядку и реальной пользе",
+	"Весы":     "поиск гармонии, дипломатичность, чувство меры и эстетики, опора на партнёрство",
+	"Скорпион": "высокая интенсивность, проницательность, выносливость и способность к глубокой трансформации",
+	"Стрелец":  "широта взглядов, оптимизм, поиск смысла, тяга к знаниям, путешествиям и масштабу",
+	"Козерог":  "целеустремлённость, дисциплина, выдержка, стратегический взгляд и уважение к структуре",
+	"Водолей":  "независимость, оригинальность мышления, свободолюбие, интерес к будущему и единомышленникам",
+	"Рыбы":     "тонкая интуиция, эмпатия, богатый внутренний мир, образное мышление и сострадание",
+}
+
+var houseThemes = map[int]string{
+	1:  "1-й дом (личность, самоподача, личная инициатива, внешний образ и первые шаги)",
+	2:  "2-й дом (личные ресурсы, финансы, самооценка, навыки и материальная база)",
+	3:  "3-й дом (общение, обучение, поездки, документы, близкое окружение и обмен идеями)",
+	4:  "4-й дом (семья, корни, дом, внутренняя опора и приватное пространство)",
+	5:  "5-й дом (творчество, радость, романтика, дети, игра и личные проекты)",
+	6:  "6-й дом (повседневный труд, режим, здоровье, мастерство и служение делу)",
+	7:  "7-й дом (партнёрство, брак, союзы, договоры и взаимодействие с другими людьми)",
+	8:  "8-й дом (кризисы и трансформация, общие ресурсы, психология, глубина и риск)",
+	9:  "9-й дом (мировоззрение, высшее образование, дальние путешествия, вера и наставничество)",
+	10: "10-й дом (карьера, призвание, социальный статус, репутация и главные цели)",
+	11: "11-й дом (единомышленники, друзья, сообщества, мечты и планы на будущее)",
+	12: "12-й дом (подсознание, уединение, внутренняя работа, тайны и духовный поиск)",
+}
+
+var bodyRoles = map[string]string{
+	"sun":        "ядро личности, источник жизненной силы, воли и осознанной самореализации",
+	"moon":       "эмоциональный мир, подсознательные привычки, реакции и потребность в безопасности",
+	"mercury":    "стиль мышления, речь, обучение, работа с информацией и контактами",
+	"venus":      "система ценностей, вкус, привязанности, гармония в отношениях и отношение к деньгам",
+	"mars":       "способ действовать, энергия прорыва, отстаивание границ и личная смелость",
+	"jupiter":    "вектор роста, удача, мировоззрение, авторитет и стремление к расширению",
+	"saturn":     "внутренний стержень, дисциплина, ответственность, границы и уроки зрелости",
+	"uranus":     "стремление к свободе, оригинальность, инсайты и способность к резким переменам",
+	"neptune":    "воображение, тонкое чутьё, вдохновение, идеалы и глубина переживаний",
+	"pluto":      "глубинная воля, способность к обновлению, выносливость и влияние на масштабные процессы",
+	"lilith":     "точка искушений, крайностей и скрытых страхов, требующая осознанности и меры",
+	"selena":     "светлый ориентир, нравственная опора, внутренняя чистота и защита",
+	"north_node": "вектор эволюции, новые жизненные задачи и качества, которые важно нарабатывать",
+}
+
+var centerMeanings = map[string]string{
+	"Солнце":  "опора на собственную яркость, творчество, радость и самостоятельное лидерство",
+	"Луна":    "опора на заботу, семью, эмоциональную чуткость и умение создавать уютную среду",
+	"Меркурий": "опора на интеллект, слово, обучение, коммуникации и быструю обработку идей",
+	"Венера":  "опора на гармонию, эстетику, дипломатию, чувства и созидательные ценности",
+	"Марс":    "опора на личную волю, активность, спорт, смелые решения и прямое действие",
+	"Юпитер":  "опора на широту взглядов, наставничество, авторитет, стратегию и общественное влияние",
+	"Сатурн":  "опора на порядок, системность, профессионализм, выдержку и долгосрочные цели",
+	"Уран":    "опора на нестандартность, технологии, свободу мысли и поиск новых путей",
+	"Нептун":  "опора на интуицию, искусство, психологию, эмпатию и глубокие смыслы",
+	"Плутон":  "опора на внутреннюю мощь, управление кризисами, концентрацию и масштабные задачи",
 }
 
 var elementDesc = map[string]string{
-	"Огонь":  "высокий запас энергии, импульсивность, энтузиазм и готовность действовать",
-	"Земля":  "практичность, терпение, опора на факты и осязаемый результат",
-	"Воздух": "ментальная подвижность, общительность, объективность и тяга к связям",
-	"Вода":   "эмоциональная глубина, интуиция, чувствительность к атмосфере и людям",
+	"Огонь":  "высокий запас энергии, импульсивность, энтузиазм, потребность вдохновлять и вести за собой",
+	"Земля":  "практичность, терпение, реализм, опора на факты, порядок и осязаемый результат",
+	"Воздух": "ментальная подвижность, общительность, объективность и тяга к связям и идеям",
+	"Вода":   "эмоциональная глубина, интуиция, сопереживание и тонкая чувствительность к атмосфере",
 }
 
 var modalityDesc = map[string]string{
-	"Кардинальный":  "ориентация на старт, прорыв и быстрое принятие решений",
-	"Фиксированный": "упорство, верность курсу и способность удерживать результат",
-	"Мутабельный":   "гибкость, быстрая адаптация и умение переключаться между задачами",
+	"Кардинальный":  "ориентация на старт, прорыв, инициативу и быстрое принятие решений",
+	"Фиксированный": "упорство, верность выбранному курсу, надёжность и способность удерживать результат",
+	"Мутабельный":   "гибкость, быстрая адаптация, многозадачность и умение договариваться с обстоятельствами",
 }
 
-// Build generates a structured Russian interpretation for a ChartResult.
+// Build generates a comprehensive, multi-section Russian interpretation for a ChartResult.
 func Build(res domain.ChartResult) Report {
 	var sections []Section
 
-	// 1. Elements & Modalities
+	// 1. General Synthesis (Elements, Modalities, Aspect Balance)
 	if len(res.Elements) > 0 {
 		var items []string
 		topElem := res.Elements[0]
-		var missing []string
+		var missingElems []string
 		for _, el := range res.Elements {
 			if el.Count > topElem.Count {
 				topElem = el
 			}
 			if el.Count == 0 {
-				missing = append(missing, el.Label)
+				missingElems = append(missingElems, el.Label)
 			}
 		}
 		if desc, ok := elementDesc[topElem.Label]; ok {
-			items = append(items, fmt.Sprintf("Ведущая стихия — %s (%.1f%%): %s.", topElem.Label, topElem.Percent, desc))
+			items = append(items, fmt.Sprintf("Ведущая стихия — %s (%.1f%%, планет: %d): %s.", topElem.Label, topElem.Percent, topElem.Count, desc))
 		}
-		if len(missing) > 0 {
-			items = append(items, fmt.Sprintf("Недостающая стихия (%s): эту сферу полезно развивать осознанно через опыт и окружение.", strings.Join(missing, ", ")))
+		for _, el := range res.Elements {
+			if el.Label != topElem.Label && el.Count > 0 {
+				items = append(items, fmt.Sprintf("Дополнительная стихия %s: %.1f%% (%d) — поддерживает баланс и расширяет арсенал реакций.", el.Label, el.Percent, el.Count))
+			}
 		}
+		if len(missingElems) > 0 {
+			items = append(items, fmt.Sprintf("Отсутствующая стихия (%s): качества этой стихии не даются «на автомате», поэтому их полезно развивать осознанно через практику и окружение.", strings.Join(missingElems, ", ")))
+		}
+
 		if len(res.Modalities) > 0 {
 			topMod := res.Modalities[0]
 			for _, m := range res.Modalities {
@@ -78,46 +128,98 @@ func Build(res domain.ChartResult) Report {
 				}
 			}
 			if desc, ok := modalityDesc[topMod.Label]; ok {
-				items = append(items, fmt.Sprintf("Ведущая модальность — %s (%.1f%%): %s.", topMod.Label, topMod.Percent, desc))
+				items = append(items, fmt.Sprintf("Ведущий крест (модальность) — %s (%.1f%%): %s.", topMod.Label, topMod.Percent, desc))
 			}
 		}
+
+		harmCount, tenseCount, creativeCount, karmicCount := 0, 0, 0, 0
+		for _, a := range res.Aspects {
+			switch a.Group {
+			case "Творческий":
+				creativeCount++
+			case "Кармический":
+				karmicCount++
+			default:
+				if a.Harmonic {
+					harmCount++
+				} else {
+					tenseCount++
+				}
+			}
+		}
+		items = append(items, fmt.Sprintf(
+			"Аспектный профиль карты: гармоничных связей — %d, напряжённых (динамических) — %d, творческих — %d, кармических — %d. Преобладание гармоничных даёт лёгкость и поток, а напряжённых — высокую мотивацию, выносливость и стремление к преодолению.",
+			harmCount, tenseCount, creativeCount, karmicCount,
+		))
+
 		sections = append(sections, Section{
-			Title: "Темперамент: стихии и качества",
+			Title: "1. Общий синтез карты: темперамент и динамика",
 			Items: items,
 		})
 	}
 
-	// 2. Key Bodies
+	// 2. Detailed Planet-by-Planet Breakdown (All bodies with Sign, House, Dignity)
 	var bodyItems []string
 	for _, p := range res.Positions {
+		role := bodyRoles[p.ID]
 		trait := signTraits[p.SignName]
-		switch p.ID {
-		case "sun":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s в знаке %s (%d-й дом) — ядро самореализации: %s.", p.Symbol, p.Name, p.SignName, p.House, trait))
-		case "moon":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s в знаке %s (%d-й дом) — эмоциональные реакции и зона комфорта: %s.", p.Symbol, p.Name, p.SignName, p.House, trait))
-		case "mercury":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s в знаке %s — стиль мышления и речи: %s.", p.Symbol, p.Name, p.SignName, trait))
-		case "venus":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s в знаке %s — ценности, вкус и привязанности: %s.", p.Symbol, p.Name, p.SignName, trait))
-		case "mars":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s в знаке %s — способ действовать и защищать границы: %s.", p.Symbol, p.Name, p.SignName, trait))
-		case "lilith":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s (Чёрная Луна) в знаке %s — зона повышенных искушений, крайностей и теневых уроков (%s).", p.Symbol, p.Name, p.SignName, trait))
-		case "selena":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s (Белая Луна) в знаке %s — светлый ориентир, моральная опора и поддержка (%s).", p.Symbol, p.Name, p.SignName, trait))
-		case "north_node":
-			bodyItems = append(bodyItems, fmt.Sprintf("%s %s (Раху) в знаке %s — вектор развития и новых задач (%s).", p.Symbol, p.Name, p.SignName, trait))
+		houseTheme := houseThemes[p.House]
+
+		var line strings.Builder
+		line.WriteString(fmt.Sprintf("%s %s (%.2f° %s, %d-й дом)", p.Symbol, p.Name, p.DegreeInSign, p.SignName, p.House))
+		if role != "" {
+			line.WriteString(" — " + role + ".")
 		}
+		if trait != "" {
+			line.WriteString(fmt.Sprintf(" В знаке %s проявляется через %s.", p.SignName, trait))
+		}
+		if houseTheme != "" {
+			line.WriteString(fmt.Sprintf(" Фокус активности: %s.", houseTheme))
+		}
+		if p.AfetikaScore >= 4 {
+			line.WriteString(fmt.Sprintf(" Статус сильный (%s, +%d): качества раскрываются естественно и уверенно.", p.Dignity, p.AfetikaScore))
+		} else if p.AfetikaScore <= -4 {
+			line.WriteString(fmt.Sprintf(" Статус ослабленный (%s, %d): требует нестандартного подхода и осознанной проработки.", p.Dignity, p.AfetikaScore))
+		}
+		bodyItems = append(bodyItems, line.String())
 	}
 	if len(bodyItems) > 0 {
 		sections = append(sections, Section{
-			Title: "Ключевые положения планет",
+			Title: "2. Подробный разбор всех небесных тел",
 			Items: bodyItems,
 		})
 	}
 
-	// 3. Afetika (Dignities)
+	// 3. Stelliums (Concentrations in Signs and Houses)
+	signGroups := make(map[string][]string)
+	houseGroups := make(map[int][]string)
+	for _, p := range res.Positions {
+		if p.ID == "lilith" || p.ID == "selena" || p.ID == "north_node" {
+			continue
+		}
+		label := p.Symbol + " " + p.Name
+		signGroups[p.SignName] = append(signGroups[p.SignName], label)
+		houseGroups[p.House] = append(houseGroups[p.House], label)
+	}
+	var stelliumItems []string
+	for sign, list := range signGroups {
+		if len(list) >= 3 {
+			stelliumItems = append(stelliumItems, fmt.Sprintf("Стеллиум в знаке %s (%d планеты: %s) — мощная концентрация энергии в качествах этого знака (%s).", sign, len(list), strings.Join(list, ", "), signTraits[sign]))
+		}
+	}
+	for house, list := range houseGroups {
+		if len(list) >= 3 {
+			stelliumItems = append(stelliumItems, fmt.Sprintf("Стеллиум в %s (%d планеты: %s) — эта жизненная сфера становится ключевой точкой притяжения событий и усилий.", houseThemes[house], len(list), strings.Join(list, ", ")))
+		}
+	}
+	if len(stelliumItems) > 0 {
+		sections = append(sections, Section{
+			Title: "3. Ключевые акценты и стеллиумы",
+			Items: stelliumItems,
+		})
+	}
+
+	// 4. Afetika Summary
 	var strong, weak []string
 	for _, p := range res.Positions {
 		if p.AfetikaScore >= 4 {
@@ -129,63 +231,81 @@ func Build(res domain.ChartResult) Report {
 	if len(strong) > 0 || len(weak) > 0 {
 		var afItems []string
 		if len(strong) > 0 {
-			afItems = append(afItems, "Сильные опоры (высокий статус): "+strings.Join(strong, ", ")+". Эти качества проявляются естественно и уверенно.")
+			afItems = append(afItems, "Главные опоры (высокий статус): "+strings.Join(strong, ", ")+". На эти функции можно смело опираться в работе и решениях.")
 		}
 		if len(weak) > 0 {
-			afItems = append(afItems, "Зоны проработки (ослабленный статус): "+strings.Join(weak, ", ")+". Здесь чаще требуется нестандартный подход и осознанный опыт.")
+			afItems = append(afItems, "Зоны роста (нестандартный статус): "+strings.Join(weak, ", ")+". Они не слабее по силе импульса, но работают нешаблонно и требуют внимания.")
 		}
 		sections = append(sections, Section{
-			Title: "Афетика и сила планет",
+			Title: "4. Афетика: сильные стороны и зоны роста",
 			Items: afItems,
 		})
 	}
 
-	// 4. Top Aspects
+	// 5. Detailed Aspects (up to 12 most exact)
 	if len(res.Aspects) > 0 {
-		limit := 5
+		limit := 12
 		if len(res.Aspects) < limit {
 			limit = len(res.Aspects)
 		}
 		var aspItems []string
 		for _, a := range res.Aspects[:limit] {
-			nature := "гармоничный поток"
-			switch a.Group {
-			case "Творческий":
-				nature = "творческий импульс и поиск нестандартных решений"
-			case "Кармический":
-				nature = "кармическая связка и повторяющийся жизненный урок"
-			default:
-				if !a.Harmonic {
-					nature = "динамическое напряжение, стимулирующее рост и действия"
-				}
-			}
-			aspItems = append(aspItems, fmt.Sprintf("%s %s %s (%s, орбис %.2f°, точность %.1f%%) — %s.", a.BodyA, a.Symbol, a.BodyB, a.Name, a.Orb, a.Exactness, nature))
+			aspItems = append(aspItems, describeAspect(a))
 		}
 		sections = append(sections, Section{
-			Title: "Наиболее точные аспекты",
+			Title: "5. Разбор значимых аспектов",
 			Items: aspItems,
 		})
 	}
 
-	// 5. Formula Dushi Center
+	// 6. Formula Dushi Center & Recommendations
 	var centerBodies []string
+	var centerDetails []string
 	for _, d := range res.Dispositors {
 		if d.InCenter {
 			centerBodies = append(centerBodies, fmt.Sprintf("%s %s", d.Symbol, d.Body))
+			if m, ok := centerMeanings[d.Body]; ok {
+				centerDetails = append(centerDetails, fmt.Sprintf("%s %s в центре — %s.", d.Symbol, d.Body, m))
+			}
 		}
 	}
 	if len(centerBodies) > 0 {
+		items := []string{
+			fmt.Sprintf("Центр Формулы души: %s. Через эти планеты проходит главный внутренний мотив и источник энергии всей карты.", strings.Join(centerBodies, ", ")),
+		}
+		items = append(items, centerDetails...)
 		sections = append(sections, Section{
-			Title: "Центр Формулы души",
-			Items: []string{
-				"Планеты в центре управления: " + strings.Join(centerBodies, ", ") + ". На их энергии и мотивации опираются остальные планеты цепочки диспозиторов.",
-			},
+			Title: "6. Центр Формулы души и мотивация",
+			Items: items,
 		})
 	}
 
-	headline := fmt.Sprintf("Интерпретация для алгоритма «%s»", res.AlgorithmName)
+	headline := fmt.Sprintf("Подробная интерпретация (%s)", res.AlgorithmName)
 	return Report{
 		Headline: headline,
 		Sections: sections,
 	}
+}
+
+func describeAspect(a domain.Aspect) string {
+	var meaning string
+	switch a.Name {
+	case "Соединение":
+		meaning = "слияние двух энергий в один мощный узел: они всегда включаются одновременно и усиливают друг друга"
+	case "Тригон":
+		meaning = "естественный, свободный поток и врождённая согласованность — талант, который раскрывается без лишнего сопротивления"
+	case "Секстиль":
+		meaning = "конструктивная возможность: даёт отличный результат при личной инициативе и практических шагах"
+	case "Квадрат":
+		meaning = "внутренний вызов и точка трения: создаёт напряжение, которое подталкивает к активным действиям и росту мастерства"
+	case "Оппозиция":
+		meaning = "полярность и поиск баланса между двумя крайностями, часто проявляющаяся через отношения и внешний выбор"
+	case "Квинтиль", "Биквинтиль":
+		meaning = "творческий авестийский аспект: нестандартный талант, оригинальность и способность находить красивые обходные решения"
+	case "Нонагон", "Бинонагон":
+		meaning = "кармический авестийский аспект: повторяющийся сюжет, требующий внутренней дисциплины и закрытия старых уроков"
+	default:
+		meaning = "значимая угловая связь между функциями этих планет"
+	}
+	return fmt.Sprintf("%s %s %s (%s %.0f°, орбис %.2f°, точность %.1f%%) — %s.", a.BodyA, a.Symbol, a.BodyB, a.Name, a.Angle, a.Orb, a.Exactness, meaning)
 }

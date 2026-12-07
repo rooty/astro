@@ -25,15 +25,17 @@ func TestBuildInterpretation(t *testing.T) {
 	}
 
 	rep := Build(res)
-	if len(rep.Sections) < 3 {
-		t.Fatalf("expected at least 3 interpretation sections, got %d", len(rep.Sections))
+	if len(rep.Sections) < 4 {
+		t.Fatalf("expected at least 4 detailed interpretation sections, got %d", len(rep.Sections))
 	}
 
 	joined := rep.Headline
 	for _, s := range rep.Sections {
 		joined += " " + s.Title + " " + strings.Join(s.Items, " ")
 	}
-	if !strings.Contains(joined, "Лилит") || !strings.Contains(joined, "Солнце") {
-		t.Fatal("expected interpretation to mention Солнце and Лилит")
+	for _, want := range []string{"Солнце", "Плутон", "Лилит", "Аспектный профиль", "Формулы души"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("expected detailed interpretation to mention %q", want)
+		}
 	}
 }
