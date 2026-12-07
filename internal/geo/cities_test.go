@@ -26,4 +26,10 @@ func TestSearchCities(t *testing.T) {
 	if len(byCountry) < 3 {
 		t.Fatalf("expected multiple cities for Украина, got %d", len(byCountry))
 	}
+
+	// ё ≈ е normalization
+	yo := Search("орел", 5)
+	if len(yo) == 0 || yo[0].Name != "Орёл" {
+		t.Fatalf("expected Орёл for 'орел', got %+v", yo)
+	}
 }

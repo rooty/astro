@@ -81,6 +81,28 @@ func RenderWheelSVG(res domain.ChartResult) string {
 	b.WriteString(fmt.Sprintf(`<circle class="svg-inner-bg svg-ring" cx="%.0f" cy="%.0f" r="%.0f" fill="#0b1220" stroke="#475569" stroke-width="1.6"/>`, cx, cy, signInnerR))
 	b.WriteString(fmt.Sprintf(`<circle class="svg-ring" cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="#334155" stroke-width="1.5"/>`, cx, cy, innerR))
 
+	// House cusps and ASC/IC/DSC/MC axes (when available)
+	if len(res.HouseCusps) == 12 {
+		angleLabels := map[int]string{0: "ASC", 3: "IC", 6: "DSC", 9: "MC"}
+		for i, cusp := range res.HouseCusps {
+			hx1, hy1 := polar(cx, cy, signInnerR, cusp)
+			hx2, hy2 := polar(cx, cy, innerR, cusp)
+			if lbl, isAngle := angleLabels[i]; isAngle {
+				b.WriteString(fmt.Sprintf(`<line class="svg-tick" x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#94a3b8" stroke-width="1.8" stroke-opacity="0.85"/>`, hx1, hy1, hx2, hy2))
+				lx, ly := polar(cx, cy, innerR+12, cusp+4)
+				b.WriteString(fmt.Sprintf(`<text class="svg-muted" x="%.2f" y="%.2f" fill="#94a3b8" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="central">%s</text>`, lx, ly, lbl))
+			} else {
+				b.WriteString(fmt.Sprintf(`<line class="svg-ring" x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#334155" stroke-width="0.9" stroke-dasharray="3 3" stroke-opacity="0.7"/>`, hx1, hy1, hx2, hy2))
+			}
+			// House number in the middle of the house span
+			nextCusp := res.HouseCusps[(i+1)%12]
+			span := astro.NormalizeDeg(nextCusp - cusp)
+			midHouse := astro.NormalizeDeg(cusp + span/2.0)
+			nx, ny := polar(cx, cy, innerR+11, midHouse)
+			b.WriteString(fmt.Sprintf(`<text class="svg-muted" x="%.2f" y="%.2f" fill="#64748b" font-size="9" text-anchor="middle" dominant-baseline="central">%d</text>`, nx, ny, i+1))
+		}
+	}
+
 	// Lookup map for planet coordinates
 	posMap := make(map[string]domain.PlanetPosition, len(res.Positions))
 	for _, p := range res.Positions {
@@ -172,7 +194,9 @@ func RenderWheelSVG(res domain.ChartResult) string {
 	// Center label with subtle backdrop so aspect lines stay crisp around it
 	b.WriteString(fmt.Sprintf(`<circle class="svg-inner-bg svg-ring" cx="%.0f" cy="%.0f" r="42" fill="#0b1220" fill-opacity="0.72" stroke="#1e293b" stroke-width="1"/>`, cx, cy))
 	centerDate := res.Input.Date
-	if res.AlgorithmID != "natal" && res.Input.EventDate != nil && !res.Input.EventDate.IsZero() {
+	if res.AlgorithmID == "synastry" && res.Input.PartnerDate != nil && !res.Input.PartnerDate.IsZero() {
+		centerDate = *res.Input.PartnerDate
+	} else if res.AlgorithmID != "natal" && res.Input.EventDate != nil && !res.Input.EventDate.IsZero() {
 		centerDate = *res.Input.EventDate
 	}
 	dateStr := centerDate.Format("2006-01-02")

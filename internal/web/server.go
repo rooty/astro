@@ -89,10 +89,13 @@ func (s *Server) Routes() http.Handler {
 }
 
 type formState struct {
-	ProfileID       string
-	DatesRaw        string
-	EventDate       string
-	Algo            string
+	ProfileID        string
+	PartnerProfileID string
+	PartnerDate      string
+	DatesRaw         string
+	EventDate        string
+	TimeUnknown      bool
+	Algo             string
 	City            string
 	Timezone        string
 	Lat             string
@@ -169,6 +172,9 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if eventDateStr == "" {
 		eventDateStr = time.Now().Format("2006-01-02")
 	}
+	timeUnknown := q.Get("time_unknown") == "1" || q.Get("time_unknown") == "true" || q.Get("time_unknown") == "on"
+	partnerProfileID := strings.TrimSpace(q.Get("partner_profile_id"))
+	partnerDateStr := strings.TrimSpace(q.Get("partner_date"))
 
 	latStr := q.Get("lat")
 	lonStr := q.Get("lon")
@@ -236,10 +242,13 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		Algorithms:    s.registry.List(),
 		Timezones:     geo.Timezones(),
 		Form: formState{
-			ProfileID:       profileID,
-			DatesRaw:        datesRaw,
-			EventDate:       eventDateStr,
-			Algo:            algoID,
+			ProfileID:        profileID,
+			PartnerProfileID: partnerProfileID,
+			PartnerDate:      partnerDateStr,
+			DatesRaw:         datesRaw,
+			EventDate:        eventDateStr,
+			TimeUnknown:      timeUnknown,
+			Algo:             algoID,
 			City:            cityStr,
 			Timezone:        tzStr,
 			Lat:             latStr,
@@ -309,10 +318,30 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		eventPtr = &evInp.Date
 	}
 
+	var partnerPtr *time.Time
+	if partnerProfileID != "" && s.store != nil {
+		if pp, ok := s.store.GetProfile(ownerEmail, partnerProfileID); ok && pp.Base.DatesRaw != "" {
+			pLoc, _ := loadLocation(pp.Base.Timezone)
+			if pInputs, pErr := parseDatesList(pp.Base.DatesRaw, pLoc, pp.Base.Lat, pp.Base.Lon); pErr == nil && len(pInputs) > 0 {
+				t := pInputs[0].Date
+				partnerPtr = &t
+			}
+		}
+	}
+	if partnerPtr == nil && partnerDateStr != "" {
+		if pInp, pErr := parseSingleDate(partnerDateStr, loc, lat, lon); pErr == nil {
+			partnerPtr = &pInp.Date
+		}
+	}
+
 	savedCount := 0
 	shouldSave := s.store != nil && activeProfile != nil && (q.Has("dates") || q.Get("run") == "1")
 	for _, inp := range inputs {
 		inp.EventDate = eventPtr
+		inp.PartnerDate = partnerPtr
+		if timeUnknown {
+			inp.TimeUnknown = true
+		}
 		res, err := alg.Calculate(inp)
 		if err != nil {
 			data.Error = err.Error()
@@ -643,12 +672,14 @@ func (s *Server) handleAPICities(w http.ResponseWriter, r *http.Request) {
 }
 
 type apiGenerateRequest struct {
-	Dates     []string `json:"dates"`
-	EventDate string   `json:"event_date,omitempty"`
-	Algorithm string   `json:"algorithm"`
-	Timezone  string   `json:"timezone"`
-	Latitude  float64  `json:"latitude"`
-	Longitude float64  `json:"longitude"`
+	Dates       []string `json:"dates"`
+	EventDate   string   `json:"event_date,omitempty"`
+	PartnerDate string   `json:"partner_date,omitempty"`
+	TimeUnknown bool     `json:"time_unknown,omitempty"`
+	Algorithm   string   `json:"algorithm"`
+	Timezone    string   `json:"timezone"`
+	Latitude    float64  `json:"latitude"`
+	Longitude   float64  `json:"longitude"`
 }
 
 func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
@@ -681,6 +712,12 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 			eventPtr = &evInp.Date
 		}
 	}
+	var partnerPtr *time.Time
+	if strings.TrimSpace(req.PartnerDate) != "" {
+		if pInp, pErr := parseSingleDate(req.PartnerDate, loc, req.Latitude, req.Longitude); pErr == nil {
+			partnerPtr = &pInp.Date
+		}
+	}
 
 	results := make([]domain.ChartResult, 0, len(req.Dates))
 	for _, raw := range req.Dates {
@@ -690,6 +727,10 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		inp.EventDate = eventPtr
+		inp.PartnerDate = partnerPtr
+		if req.TimeUnknown {
+			inp.TimeUnknown = true
+		}
 		res, err := alg.Calculate(inp)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -711,11 +752,6 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 	if algoID == "" {
 		algoID = "tropical_equal"
 	}
-
-	eventDateStr := strings.TrimSpace(q.Get("event_date"))
-	if eventDateStr == "" {
-		eventDateStr = time.Now().Format("2006-01-02")
-	}
 	alg, ok := s.registry.Get(algoID)
 	if !ok {
 		return domain.ChartResult{}, fmt.Errorf("unknown algorithm: %s", algoID)
@@ -731,6 +767,14 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 		if evInp, evErr := parseSingleDate(evRaw, time.UTC, lat, lon); evErr == nil {
 			inp.EventDate = &evInp.Date
 		}
+	}
+	if pRaw := strings.TrimSpace(q.Get("partner_date")); pRaw != "" {
+		if pInp, pErr := parseSingleDate(pRaw, time.UTC, lat, lon); pErr == nil {
+			inp.PartnerDate = &pInp.Date
+		}
+	}
+	if q.Get("time_unknown") == "1" {
+		inp.TimeUnknown = true
 	}
 	return alg.Calculate(inp)
 }

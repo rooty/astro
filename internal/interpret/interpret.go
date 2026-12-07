@@ -98,6 +98,9 @@ func Build(res domain.ChartResult) Report {
 	// 1. General Synthesis (Elements, Modalities, Aspect Balance)
 	if len(res.Elements) > 0 {
 		var items []string
+		if res.TimeUnknown {
+			items = append(items, "Примечание: время рождения не указано — расчёт выполнен на полдень, сетка домов и Асцендент не учитываются.")
+		}
 		topElem := res.Elements[0]
 		var missingElems []string
 		for _, el := range res.Elements {
@@ -166,14 +169,18 @@ func Build(res domain.ChartResult) Report {
 		houseTheme := houseThemes[p.House]
 
 		var line strings.Builder
-		line.WriteString(fmt.Sprintf("%s %s (%.2f° %s, %d-й дом)", p.Symbol, p.Name, p.DegreeInSign, p.SignName, p.House))
+		if p.House > 0 {
+			line.WriteString(fmt.Sprintf("%s %s (%.2f° %s, %d-й дом)", p.Symbol, p.Name, p.DegreeInSign, p.SignName, p.House))
+		} else {
+			line.WriteString(fmt.Sprintf("%s %s (%.2f° %s)", p.Symbol, p.Name, p.DegreeInSign, p.SignName))
+		}
 		if role != "" {
 			line.WriteString(" — " + role + ".")
 		}
 		if trait != "" {
 			line.WriteString(fmt.Sprintf(" В знаке %s проявляется через %s.", p.SignName, trait))
 		}
-		if houseTheme != "" {
+		if p.House > 0 && houseTheme != "" {
 			line.WriteString(fmt.Sprintf(" Фокус активности: %s.", houseTheme))
 		}
 		if p.AfetikaScore >= 4 {
@@ -308,7 +315,7 @@ func describeAspect(a domain.Aspect) string {
 		meaning = "значимая угловая связь между функциями этих планет"
 	}
 	prefix := ""
-	if strings.Contains(a.Group, "→") {
+	if a.Group == "Синастрия" || strings.Contains(a.Group, "→") {
 		prefix = fmt.Sprintf("[%s] ", a.Group)
 	}
 	return fmt.Sprintf("%s%s %s %s (%s %.0f°, орбис %.2f°, точность %.1f%%) — %s.", prefix, a.BodyA, a.Symbol, a.BodyB, a.Name, a.Angle, a.Orb, a.Exactness, meaning)

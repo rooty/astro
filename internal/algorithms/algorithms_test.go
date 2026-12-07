@@ -20,17 +20,19 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 22 {
-		t.Fatalf("expected 22 algorithms, got %d", len(list))
+	if len(list) != 23 {
+		t.Fatalf("expected 23 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
+	partner := time.Date(1994, 3, 8, 15, 0, 0, 0, time.UTC)
 	input := domain.BirthInput{
-		Date:      time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC),
-		EventDate: &ev,
-		HasTime:   true,
-		Latitude:  55.7558,
-		Longitude: 37.6173,
+		Date:        time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC),
+		EventDate:   &ev,
+		PartnerDate: &partner,
+		HasTime:     true,
+		Latitude:    55.7558,
+		Longitude:   37.6173,
 	}
 
 	resMap := make(map[string]domain.ChartResult)
@@ -113,6 +115,25 @@ func TestRegistryAndAlgorithms(t *testing.T) {
 	srDiff := math.Abs(astro.NormalizeDeg(srSun - tropSun))
 	if srDiff > 0.05 && math.Abs(srDiff-360.0) > 0.05 {
 		t.Fatalf("expected solar_return Sun to match natal Sun (%f), got %f", tropSun, srSun)
+	}
+
+	// Verify Synastry populates both charts and cross-aspects
+	syn := resMap["synastry"]
+	if len(syn.NatalPositions) != 10 || len(syn.Positions) != 10 {
+		t.Fatalf("expected 10 natal and 10 partner positions for synastry")
+	}
+
+	// Verify TimeUnknown omits HouseCusps and sets House=0
+	plac, _ := reg.Get("tropical_placidus")
+	unknownRes, err := plac.Calculate(domain.BirthInput{
+		Date:        time.Date(1992, 7, 14, 12, 0, 0, 0, time.UTC),
+		TimeUnknown: true,
+	})
+	if err != nil {
+		t.Fatalf("Calculate with TimeUnknown failed: %v", err)
+	}
+	if len(unknownRes.HouseCusps) != 0 || unknownRes.Positions[0].House != 0 {
+		t.Fatalf("expected no HouseCusps and House=0 when TimeUnknown=true")
 	}
 }
 

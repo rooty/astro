@@ -73,6 +73,35 @@ var cities = []City{
 	{Name: "Пекин", NameEn: "Beijing", Country: "Китай", Lat: 39.9042, Lon: 116.4074, Timezone: "Asia/Shanghai"},
 	{Name: "Бангкок", NameEn: "Bangkok", Country: "Таиланд", Lat: 13.7563, Lon: 100.5018, Timezone: "Asia/Bangkok"},
 	{Name: "Сингапур", NameEn: "Singapore", Country: "Сингапур", Lat: 1.3521, Lon: 103.8198, Timezone: "Asia/Singapore"},
+	{Name: "Котовск", NameEn: "Kotovsk", Country: "Россия", Lat: 52.5858, Lon: 41.5022, Timezone: "Europe/Moscow"},
+	{Name: "Орёл", NameEn: "Orel", Country: "Россия", Lat: 52.9651, Lon: 36.0785, Timezone: "Europe/Moscow"},
+	{Name: "Королёв", NameEn: "Korolev", Country: "Россия", Lat: 55.9162, Lon: 37.8545, Timezone: "Europe/Moscow"},
+	{Name: "Белгород", NameEn: "Belgorod", Country: "Россия", Lat: 50.5997, Lon: 36.5983, Timezone: "Europe/Moscow"},
+	{Name: "Тула", NameEn: "Tula", Country: "Россия", Lat: 54.1931, Lon: 37.6173, Timezone: "Europe/Moscow"},
+	{Name: "Ярославль", NameEn: "Yaroslavl", Country: "Россия", Lat: 57.6261, Lon: 39.8845, Timezone: "Europe/Moscow"},
+	{Name: "Рязань", NameEn: "Ryazan", Country: "Россия", Lat: 54.6269, Lon: 39.6916, Timezone: "Europe/Moscow"},
+	{Name: "Тверь", NameEn: "Tver", Country: "Россия", Lat: 56.8587, Lon: 35.9176, Timezone: "Europe/Moscow"},
+	{Name: "Саратов", NameEn: "Saratov", Country: "Россия", Lat: 51.5336, Lon: 46.0343, Timezone: "Europe/Saratov"},
+	{Name: "Тюмень", NameEn: "Tyumen", Country: "Россия", Lat: 57.1522, Lon: 65.5272, Timezone: "Asia/Yekaterinburg"},
+	{Name: "Барнаул", NameEn: "Barnaul", Country: "Россия", Lat: 53.3474, Lon: 83.7784, Timezone: "Asia/Barnaul"},
+	{Name: "Томск", NameEn: "Tomsk", Country: "Россия", Lat: 56.4846, Lon: 84.9482, Timezone: "Asia/Tomsk"},
+	{Name: "Кемерово", NameEn: "Kemerovo", Country: "Россия", Lat: 55.3547, Lon: 86.0873, Timezone: "Asia/Novokuznetsk"},
+	{Name: "Ульяновск", NameEn: "Ulyanovsk", Country: "Россия", Lat: 54.3142, Lon: 48.4031, Timezone: "Europe/Ulyanovsk"},
+	{Name: "Ижевск", NameEn: "Izhevsk", Country: "Россия", Lat: 56.8526, Lon: 53.2045, Timezone: "Europe/Samara"},
+	{Name: "Оренбург", NameEn: "Orenburg", Country: "Россия", Lat: 51.7682, Lon: 55.0969, Timezone: "Asia/Yekaterinburg"},
+	{Name: "Пенза", NameEn: "Penza", Country: "Россия", Lat: 53.1951, Lon: 45.0183, Timezone: "Europe/Moscow"},
+	{Name: "Липецк", NameEn: "Lipetsk", Country: "Россия", Lat: 52.6088, Lon: 39.5992, Timezone: "Europe/Moscow"},
+	{Name: "Киров", NameEn: "Kirov", Country: "Россия", Lat: 58.6036, Lon: 49.6680, Timezone: "Europe/Moscow"},
+	{Name: "Сургут", NameEn: "Surgut", Country: "Россия", Lat: 61.2500, Lon: 73.4167, Timezone: "Asia/Yekaterinburg"},
+	{Name: "Дублин", NameEn: "Dublin", Country: "Ирландия", Lat: 53.3498, Lon: -6.2603, Timezone: "Europe/Dublin"},
+	{Name: "Лиссабон", NameEn: "Lisbon", Country: "Португалия", Lat: 38.7223, Lon: -9.1393, Timezone: "Europe/Lisbon"},
+	{Name: "Цюрих", NameEn: "Zurich", Country: "Швейцария", Lat: 47.3769, Lon: 8.5417, Timezone: "Europe/Zurich"},
+	{Name: "Стокгольм", NameEn: "Stockholm", Country: "Швеция", Lat: 59.3293, Lon: 18.0686, Timezone: "Europe/Stockholm"},
+	{Name: "Хельсинки", NameEn: "Helsinki", Country: "Финляндия", Lat: 60.1699, Lon: 24.9384, Timezone: "Europe/Helsinki"},
+	{Name: "Афины", NameEn: "Athens", Country: "Греция", Lat: 37.9838, Lon: 23.7275, Timezone: "Europe/Athens"},
+	{Name: "Белград", NameEn: "Belgrade", Country: "Сербия", Lat: 44.7866, Lon: 20.4489, Timezone: "Europe/Belgrade"},
+	{Name: "Будапешт", NameEn: "Budapest", Country: "Венгрия", Lat: 47.4979, Lon: 19.0402, Timezone: "Europe/Budapest"},
+	{Name: "Дели", NameEn: "Delhi", Country: "Индия", Lat: 28.6139, Lon: 77.2090, Timezone: "Asia/Kolkata"},
 	{Name: "Сидней", NameEn: "Sydney", Country: "Австралия", Lat: -33.8688, Lon: 151.2093, Timezone: "Australia/Sydney"},
 }
 
@@ -140,13 +169,18 @@ func Timezones() []TimezoneOption {
 	return fixed
 }
 
-// Search returns cities matching query by Russian/English name or country.
+func normalizeQuery(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	return strings.ReplaceAll(s, "ё", "е")
+}
+
+// Search returns cities matching query by Russian/English name or country (supports ё≈е).
 // Prefix matches are ranked ahead of substring matches.
 func Search(query string, limit int) []City {
 	if limit <= 0 {
 		limit = 10
 	}
-	q := strings.ToLower(strings.TrimSpace(query))
+	q := normalizeQuery(query)
 	if q == "" {
 		if len(cities) < limit {
 			limit = len(cities)
@@ -158,9 +192,9 @@ func Search(query string, limit int) []City {
 
 	var prefixMatches, subMatches []City
 	for _, c := range cities {
-		nameRu := strings.ToLower(c.Name)
-		nameEn := strings.ToLower(c.NameEn)
-		country := strings.ToLower(c.Country)
+		nameRu := normalizeQuery(c.Name)
+		nameEn := normalizeQuery(c.NameEn)
+		country := normalizeQuery(c.Country)
 
 		if strings.HasPrefix(nameRu, q) || strings.HasPrefix(nameEn, q) {
 			prefixMatches = append(prefixMatches, c)

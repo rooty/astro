@@ -4,12 +4,14 @@ import "time"
 
 // BirthInput represents the input parameters for astrological calculations.
 type BirthInput struct {
-	Date      time.Time  `json:"date"`
-	EventDate *time.Time `json:"event_date,omitempty"`
-	HasTime   bool       `json:"has_time"`
-	Latitude  float64    `json:"latitude"`
-	Longitude float64    `json:"longitude"`
-	Label     string     `json:"label,omitempty"`
+	Date        time.Time  `json:"date"`
+	EventDate   *time.Time `json:"event_date,omitempty"`
+	PartnerDate *time.Time `json:"partner_date,omitempty"`
+	HasTime     bool       `json:"has_time"`
+	TimeUnknown bool       `json:"time_unknown,omitempty"`
+	Latitude    float64    `json:"latitude"`
+	Longitude   float64    `json:"longitude"`
+	Label       string     `json:"label,omitempty"`
 }
 
 // Element represents one of the four classical elements.
@@ -85,6 +87,8 @@ type ChartResult struct {
 	AlgorithmName string           `json:"algorithm_name"`
 	Summary       string           `json:"summary"`
 	Ascendant      float64          `json:"ascendant"`
+	TimeUnknown    bool             `json:"time_unknown,omitempty"`
+	HouseCusps     []float64        `json:"house_cusps,omitempty"`
 	Positions      []PlanetPosition `json:"positions"`
 	Aspects        []Aspect         `json:"aspects"`
 	NatalPositions []PlanetPosition `json:"natal_positions,omitempty"`

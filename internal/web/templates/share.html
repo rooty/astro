@@ -214,7 +214,7 @@
                 <td>{{.Symbol}} {{.Name}}</td>
                 <td>{{.SignSymbol}} {{.SignName}}</td>
                 <td>{{printf "%.2f" .DegreeInSign}}°</td>
-                <td>{{.House}}</td>
+                <td>{{if gt .House 0}}{{.House}}{{else}}—{{end}}</td>
                 <td>{{.Dignity}} ({{if gt .AfetikaScore 0}}+{{end}}{{.AfetikaScore}})</td>
               </tr>
             {{end}}

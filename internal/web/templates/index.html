@@ -476,6 +476,21 @@
             <label for="event_date">Дата события (транзиты / дирекции / прогрессии / соляр)</label>
             <input id="event_date" name="event_date" type="date" value="{{.Form.EventDate}}" />
           </div>
+          {{if .Profiles}}
+            <div>
+              <label for="partner_profile_id">Партнёр из базы (для синастрии)</label>
+              <select id="partner_profile_id" name="partner_profile_id">
+                <option value="">— Указать дату вручную —</option>
+                {{range .Profiles}}
+                  <option value="{{.ID}}" {{if eq $.Form.PartnerProfileID .ID}}selected{{end}}>{{.Name}}</option>
+                {{end}}
+              </select>
+            </div>
+          {{end}}
+          <div>
+            <label for="partner_date">Дата партнёра (синастрия, ГГГГ-ММ-ДД)</label>
+            <input id="partner_date" name="partner_date" type="date" value="{{.Form.PartnerDate}}" />
+          </div>
         </div>
       {{else}}
         <div class="grid-form">
@@ -499,6 +514,10 @@
           <div>
             <label for="event_date">Дата события (транзиты / дирекции / прогрессии / соляр)</label>
             <input id="event_date" name="event_date" type="date" value="{{.Form.EventDate}}" />
+          </div>
+          <div>
+            <label for="partner_date">Дата партнёра (синастрия)</label>
+            <input id="partner_date" name="partner_date" type="date" value="{{.Form.PartnerDate}}" />
           </div>
           <div class="city-wrap">
             <label for="city">Город (поиск координат и пояса)</label>
@@ -531,6 +550,7 @@
         <label class="check-item"><input type="checkbox" name="reports" value="aspects" {{if .Form.ShowAspects}}checked{{end}} /> Таблица: Аспекты</label>
         <label class="check-item"><input type="checkbox" name="reports" value="dispositors" {{if .Form.ShowDispositors}}checked{{end}} /> Таблица: Формула души (диспозиторы)</label>
         <label class="check-item"><input type="checkbox" name="reports" value="interpret" {{if .Form.ShowInterpret}}checked{{end}} /> Расшифровка расчёта</label>
+        <label class="check-item"><input type="checkbox" name="time_unknown" value="1" {{if .Form.TimeUnknown}}checked{{end}} /> Время рождения неизвестно</label>
       </div>
 
       {{if .SelectedAlgoDesc}}
@@ -616,7 +636,7 @@
               {{if .NatalWheelSVG}}
                 <div class="card">
                   <div class="card-head">
-                    <h3>Карта на дату рождения ({{.Chart.Input.Date.Format "2006-01-02"}})</h3>
+                    <h3>{{if eq .Chart.AlgorithmID "synastry"}}Карта 1{{else}}Карта на дату рождения{{end}} ({{.Chart.Input.Date.Format "2006-01-02"}})</h3>
                     <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=natal_wheel">Скачать SVG</a>
                   </div>
                   {{.NatalWheelSVG}}
@@ -624,7 +644,7 @@
               {{end}}
               <div class="card">
                 <div class="card-head">
-                  <h3>{{if .NatalWheelSVG}}Карта на момент события{{if .Chart.Input.EventDate}} ({{.Chart.Input.EventDate.Format "2006-01-02"}}){{end}}{{else}}Натальное колесо{{end}}</h3>
+                  <h3>{{if eq .Chart.AlgorithmID "synastry"}}Карта 2{{if .Chart.Input.PartnerDate}} ({{.Chart.Input.PartnerDate.Format "2006-01-02"}}){{end}}{{else if .NatalWheelSVG}}Карта на момент события{{if .Chart.Input.EventDate}} ({{.Chart.Input.EventDate.Format "2006-01-02"}}){{end}}{{else}}Натальное колесо{{end}}</h3>
                   <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=wheel">Скачать SVG</a>
                 </div>
                 {{.WheelSVG}}
@@ -676,7 +696,7 @@
                         <td>{{.Symbol}} {{.Name}}</td>
                         <td>{{.SignSymbol}} {{.SignName}}</td>
                         <td>{{printf "%.2f" .DegreeInSign}}°</td>
-                        <td>{{.House}}</td>
+                        <td>{{if gt .House 0}}{{.House}}{{else}}—{{end}}</td>
                         <td>{{.Dignity}} ({{if gt .AfetikaScore 0}}+{{end}}{{.AfetikaScore}})</td>
                       </tr>
                     {{end}}

@@ -227,6 +227,15 @@ func NewRegistry() *Registry {
 			summary: "Соляр (карта солнечного возвращения)",
 			opts:    calcOptions{Predictive: predSolarReturn, HouseMode: housePlacidus, OrbScale: 1.0},
 		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "synastry",
+				Name:        "Синастрия (совместимость двух карт)",
+				Description: "Сравнение двух натальных карт: межкарточные аспекты совместимости и обе карты рядом.",
+			},
+			summary: "Синастрия (совместимость двух карт)",
+			opts:    calcOptions{Predictive: predSynastry, HouseMode: housePlacidus, OrbScale: 0.75},
+		},
 	}
 
 	for _, alg := range builtins {
@@ -277,6 +286,7 @@ const (
 	predDirection
 	predProgression
 	predSolarReturn
+	predSynastry
 )
 
 type aspectSpec struct {
@@ -364,6 +374,14 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		approx := time.Date(eventTime.Year(), input.Date.UTC().Month(), input.Date.UTC().Day(), input.Date.UTC().Hour(), input.Date.UTC().Minute(), 0, 0, time.UTC)
 		calcTime = astro.FindSolarReturn(natalSunLon, approx)
 		summary = fmt.Sprintf("Соляр %d года: точное возвращение Солнца %s.", eventTime.Year(), calcTime.Format("2006-01-02 15:04 UTC"))
+	case predSynastry:
+		partnerTime := eventTime
+		if input.PartnerDate != nil && !input.PartnerDate.IsZero() {
+			partnerTime = input.PartnerDate.UTC()
+		}
+		calcTime = partnerTime
+		crossGroup = "Синастрия"
+		summary = fmt.Sprintf("Синастрия: %s и %s.", input.Date.Format("2006-01-02"), partnerTime.Format("2006-01-02"))
 	}
 
 	jd := astro.JulianDay(calcTime)
@@ -398,15 +416,33 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	ascSign := int(asc / 30.0)
 
 	var cusps [12]float64
-	switch opts.HouseMode {
-	case housePorphyry:
-		mc := transform(astro.MC(jd, input.Longitude))
-		cusps = astro.PorphyryCusps(asc, mc)
-	case housePlacidus:
-		cusps = astro.PlacidusCusps(jd, input.Latitude, input.Longitude)
-		for i := range cusps {
-			cusps[i] = transform(cusps[i])
+	var houseCusps []float64
+	if !input.TimeUnknown && opts.HouseMode != houseCosmogram {
+		switch opts.HouseMode {
+		case housePorphyry:
+			mc := transform(astro.MC(jd, input.Longitude))
+			cusps = astro.PorphyryCusps(asc, mc)
+		case housePlacidus:
+			cusps = astro.PlacidusCusps(jd, input.Latitude, input.Longitude)
+			for i := range cusps {
+				cusps[i] = transform(cusps[i])
+			}
+		case houseWholeSign:
+			base := float64(ascSign * 30)
+			for i := 0; i < 12; i++ {
+				cusps[i] = astro.NormalizeDeg(base + float64(i*30))
+			}
+		default: // houseEqual
+			for i := 0; i < 12; i++ {
+				cusps[i] = astro.NormalizeDeg(asc + float64(i*30))
+			}
 		}
+		houseCusps = make([]float64, 12)
+		for i := 0; i < 12; i++ {
+			houseCusps[i] = math.Round(cusps[i]*100) / 100
+		}
+	} else if input.TimeUnknown {
+		summary += " Время рождения неизвестно — дома и ASC условны."
 	}
 
 	bodyList := make([]astro.BodySpec, len(astro.Bodies))
@@ -436,15 +472,19 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		sign := astro.Signs[signIdx]
 
 		var house int
-		switch opts.HouseMode {
-		case houseCosmogram:
-			house = signIdx + 1
-		case houseWholeSign:
-			house = ((signIdx - ascSign + 12) % 12) + 1
-		case housePorphyry, housePlacidus:
-			house = astro.HouseForCusps(lon, cusps)
-		default:
-			house = (int(astro.NormalizeDeg(lon-asc)/30.0) % 12) + 1
+		if input.TimeUnknown && !opts.SolarHouses {
+			house = 0
+		} else {
+			switch opts.HouseMode {
+			case houseCosmogram:
+				house = signIdx + 1
+			case houseWholeSign:
+				house = ((signIdx - ascSign + 12) % 12) + 1
+			case housePorphyry, housePlacidus:
+				house = astro.HouseForCusps(lon, cusps)
+			default:
+				house = (int(astro.NormalizeDeg(lon-asc)/30.0) % 12) + 1
+			}
 		}
 
 		dignity, score := computeDignity(body.ID, signIdx)
@@ -518,6 +558,8 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		AlgorithmName:  info.Name,
 		Summary:        summary,
 		Ascendant:      math.Round(asc*100) / 100,
+		TimeUnknown:    input.TimeUnknown,
+		HouseCusps:     houseCusps,
 		Positions:      positions,
 		Aspects:        aspects,
 		NatalPositions: natalPositions,
