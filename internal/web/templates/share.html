@@ -148,6 +148,7 @@
         <p>{{.DateFormatted}}{{if .City}} · {{.City}}{{end}} — {{.Result.Chart.Summary}}</p>
       </div>
       <div style="display: flex; align-items: center; gap: 10px;">
+        <span class="badge" title="Версия релиза">{{.Version}}</span>
         <button id="theme-toggle" class="btn-secondary" type="button" title="Переключить тему">🌙 Тёмная</button>
         <span class="badge">{{.Result.Chart.AlgorithmName}}</span>
       </div>

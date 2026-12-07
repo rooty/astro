@@ -19,6 +19,7 @@ import (
 	"astro-service/internal/interpret"
 	"astro-service/internal/render"
 	"astro-service/internal/store"
+	"astro-service/internal/version"
 )
 
 //go:embed templates/*.html
@@ -113,6 +114,7 @@ type renderedResult struct {
 }
 
 type pageData struct {
+	Version          string
 	User             *auth.User
 	Profiles         []store.Profile
 	ActiveProfile    *store.Profile
@@ -219,6 +221,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := pageData{
+		Version:       version.Version,
 		User:          user,
 		Profiles:      profiles,
 		ActiveProfile: activeProfile,
@@ -505,6 +508,7 @@ func (s *Server) handleUnshareCalculation(w http.ResponseWriter, r *http.Request
 }
 
 type sharePageData struct {
+	Version       string
 	Token         string
 	ProfileName   string
 	City          string
@@ -526,6 +530,7 @@ func (s *Server) handlePublicShare(w http.ResponseWriter, r *http.Request) {
 	rendered := toRenderedResult(calc.Result, time.UTC)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.tmpl.ExecuteTemplate(w, "share.html", sharePageData{
+		Version:       version.Version,
 		Token:         token,
 		ProfileName:   profileName,
 		City:          calc.City,

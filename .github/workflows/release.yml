@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p dist
           OUT="dist/astro-service-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}"
-          go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/server
+          go build -trimpath -ldflags="-s -w -X astro-service/internal/version.Version=${GITHUB_REF_NAME}" -o "$OUT" ./cmd/server
           if [ "${{ matrix.goos }}" = "windows" ]; then
             (cd dist && zip "astro-service-${{ matrix.goos }}-${{ matrix.goarch }}.zip" "astro-service-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}")
           else
