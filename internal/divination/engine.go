@@ -49,11 +49,15 @@ func newRNG(req DivinationRequest, now time.Time) rngSource {
 
 // AllSpreads returns all available spreads across Tarot, Runes, I-Ching, and AstroDice.
 func AllSpreads() []SpreadOption {
-	out := make([]SpreadOption, 0, len(tarotSpreads)+len(runeSpreads)+2)
+	out := make([]SpreadOption, 0, len(tarotSpreads)+len(runeSpreads)+len(lenormandSpreads)+len(macSpreads)+len(playingSpreads)+3)
 	out = append(out, tarotSpreads...)
 	out = append(out, runeSpreads...)
+	out = append(out, lenormandSpreads...)
+	out = append(out, macSpreads...)
+	out = append(out, playingSpreads...)
 	out = append(out,
-		SpreadOption{ID: "coins_6", System: "iching", Name: "Бросок 3 монет (6 линий)", Count: 6, Description: "Классическая гексаграмма И-Цзин с учётом старых (меняющихся) линий и переходом в новую ситуацию."},
+		SpreadOption{ID: "shield", System: "geomancy", Name: "Геомантический щит (4 Матери → Свидетели → Судья)", Count: 7, Description: "Древний арабско-европейский оракул: 4 Матери, 2 Свидетеля и Судья."},
+		SpreadOption{ID: "coins_6", System: "iching", Name: "Бросок 3 монет (6 линий)", Count: 6, Description: "Классическая гексаграмма И-Цзин с учётом старых (меняющихся) и скрытой ядерной линий."},
 		SpreadOption{ID: "three_dice", System: "astrodice", Name: "Бросок 3 костей (Планета + Знак + Дом)", Count: 3, Description: "Быстрый астрологический ответ: Что действует (Планета), Как проявляется (Знак) и Где реализуется (Дом)."},
 	)
 	return out
@@ -85,18 +89,35 @@ func Cast(req DivinationRequest) (DivinationResult, error) {
 	rng := newRNG(req, now)
 	sky := ComputeSkyBackdrop(now)
 
-	switch req.System {
+	var res DivinationResult
+	var err error
+	switch strings.ToLower(strings.TrimSpace(req.System)) {
 	case "tarot":
-		return castTarot(req, now, sky, rng)
+		res, err = castTarot(req, now, sky, rng)
 	case "runes":
-		return castRunes(req, now, sky, rng)
+		res, err = castRunes(req, now, sky, rng)
 	case "iching":
-		return castIChing(req, now, sky, rng)
+		res, err = castIChing(req, now, sky, rng)
 	case "astrodice":
-		return castAstroDice(req, now, sky, rng)
+		res, err = castAstroDice(req, now, sky, rng)
+	case "lenormand":
+		res, err = castLenormand(req, now, sky, rng)
+	case "mac":
+		res, err = castMAC(req, now, sky, rng)
+	case "geomancy":
+		res, err = castGeomancy(req, now, sky, rng)
+	case "playing":
+		res, err = castPlayingCards(req, now, sky, rng)
 	default:
 		return DivinationResult{}, fmt.Errorf("неизвестная система гадания: %s", req.System)
 	}
+	if err != nil {
+		return DivinationResult{}, err
+	}
+	if req.Significator != "" {
+		res.Significator = req.Significator
+	}
+	return res, nil
 }
 
 // ComputeSkyBackdrop computes real-time Moon phase, lunar day, Moon sign, and retrograde planets at time t.

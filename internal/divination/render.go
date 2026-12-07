@@ -15,6 +15,8 @@ func RenderDivinationSVG(res DivinationResult) string {
 		return renderRunesSVG(res)
 	case "astrodice":
 		return renderAstroDiceSVG(res)
+	case "geomancy":
+		return renderGeomancySVG(res)
 	default:
 		return renderTarotSVG(res)
 	}
@@ -191,6 +193,46 @@ func renderAstroDiceSVG(res DivinationResult) string {
 	return b.String()
 }
 
+func renderGeomancySVG(res DivinationResult) string {
+	if len(res.Items) == 0 {
+		return ""
+	}
+	const width = 680.0
+	const height = 320.0
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" class="astro-svg divination-svg">`, width, height))
+	b.WriteString(`<rect class="svg-bg" width="100%" height="100%" fill="#0f172a" rx="16"/>`)
+	b.WriteString(`<text class="svg-label" x="24" y="30" fill="#f8fafc" font-size="14" font-weight="600">Геомантический щит (15 фигур)</text>`)
+
+	drawBox := func(idx int, x, y, w, h float64, accent string) {
+		if idx >= len(res.Items) {
+			return
+		}
+		it := res.Items[idx]
+		b.WriteString(fmt.Sprintf(`<rect class="svg-inner-bg" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="8" fill="#0b1220" stroke="%s" stroke-width="1.4"/>`, x, y, w, h, accent))
+		b.WriteString(fmt.Sprintf(`<text class="svg-muted" x="%.1f" y="%.1f" fill="#94a3b8" font-size="8.5" text-anchor="middle">%s</text>`, x+w/2, y+13, html.EscapeString(truncateRunes(it.PositionName, 14))))
+		b.WriteString(fmt.Sprintf(`<text class="svg-label" x="%.1f" y="%.1f" fill="#f8fafc" font-size="10" font-weight="700" text-anchor="middle">%s</text>`, x+w/2, y+29, html.EscapeString(truncateRunes(it.Name, 13))))
+		b.WriteString(fmt.Sprintf(`<text x="%.1f" y="%.1f" fill="%s" font-size="10" text-anchor="middle">%s</text>`, x+w/2, y+44, accent, html.EscapeString(it.Symbol)))
+	}
+
+	// Row 1: 4 Mothers + 4 Daughters (indices 0..7, right to left traditionally, or left to right for clarity)
+	for i := 0; i < 8; i++ {
+		drawBox(i, 20+float64(i)*80, 44, 74, 54, "#38bdf8")
+	}
+	// Row 2: 4 Nephews (indices 8..11)
+	for i := 0; i < 4; i++ {
+		drawBox(8+i, 40+float64(i)*156, 112, 140, 54, "#a855f7")
+	}
+	// Row 3: 2 Witnesses (indices 12..13)
+	drawBox(12, 118, 180, 190, 54, "#f59e0b")
+	drawBox(13, 372, 180, 190, 54, "#f59e0b")
+	// Row 4: Judge (index 14)
+	drawBox(14, 240, 248, 200, 56, "#22c55e")
+
+	b.WriteString(`</svg>`)
+	return b.String()
+}
+
 func truncateRunes(s string, max int) string {
 	r := []rune(s)
 	if len(r) <= max {
@@ -228,6 +270,9 @@ func RenderDivinationMarkdown(res DivinationResult) string {
 		b.WriteString(fmt.Sprintf("## Гексаграмма #%d %s %s\n\n", ic.PrimaryNumber, ic.PrimarySymbol, ic.PrimaryName))
 		b.WriteString(fmt.Sprintf("- **Суть:** %s\n", ic.PrimarySummary))
 		b.WriteString(fmt.Sprintf("- **Совет:** %s\n", ic.PrimaryAdvice))
+		if ic.NuclearNumber > 0 {
+			b.WriteString(fmt.Sprintf("- **Ядерная (скрытая) гексаграмма #%d %s %s:** %s\n", ic.NuclearNumber, ic.NuclearSymbol, ic.NuclearName, ic.NuclearSummary))
+		}
 		if ic.HasChanging {
 			b.WriteString(fmt.Sprintf("- **Переход в гексаграмму #%d %s %s:** %s\n", ic.TransformedNumber, ic.TransformedSymbol, ic.TransformedName, ic.TransformedSummary))
 		}
@@ -243,6 +288,12 @@ func RenderDivinationMarkdown(res DivinationResult) string {
 	}
 	if res.RuneFormula != "" {
 		b.WriteString(fmt.Sprintf("- **Руническая формула:** %s\n", res.RuneFormula))
+	}
+	if res.BottomCard != nil {
+		b.WriteString(fmt.Sprintf("- **Дно колоды:** %s %s — %s\n", res.BottomCard.Symbol, res.BottomCard.Name, res.BottomCard.Meaning))
+	}
+	for _, pat := range res.Patterns {
+		b.WriteString(fmt.Sprintf("- **Паттерн:** %s\n", pat))
 	}
 	b.WriteString(fmt.Sprintf("\n## Синтез\n\n%s\n", res.Synthesis))
 	return b.String()

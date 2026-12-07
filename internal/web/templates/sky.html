@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Небо сейчас — Astro Service</title>
+  <script>(function(){try{document.documentElement.setAttribute('data-theme',localStorage.getItem('astro_theme')||'dark');}catch(e){}})();</script>
+  <style>
+    :root{--bg:#020617;--bg-grad:radial-gradient(circle at top,#0f172a 0%,#020617 70%);--surface:#0f172a;--surface-2:#1e293b;--border:#334155;--text:#f8fafc;--muted:#94a3b8;--accent:#38bdf8;--danger:#f87171;}
+    :root[data-theme="light"]{--bg:#f8fafc;--bg-grad:radial-gradient(circle at top,#e0f2fe 0%,#f8fafc 70%);--surface:#ffffff;--surface-2:#f1f5f9;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0284c7;--danger:#dc2626;}
+    :root[data-theme="classic"]{--bg:#f6efe2;--bg-grad:radial-gradient(circle at top,#fdf8ee 0%,#efe4cf 75%);--surface:#fffdf7;--surface-2:#efe6d5;--border:#d4c4a8;--text:#2c2216;--muted:#6b5842;--accent:#9a5b13;--danger:#b91c1c;}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg-grad);color:var(--text);min-height:100vh;line-height:1.5}
+    .container{max-width:1200px;margin:0 auto;padding:28px 20px 60px}
+    header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:20px}
+    .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
+    .badge{display:inline-block;background:var(--surface-2);border:1px solid var(--border);color:var(--accent);padding:3px 9px;border-radius:999px;font-size:0.8rem;font-weight:600}
+    .export-link,.btn-secondary{color:var(--accent);background:var(--surface-2);text-decoration:none;font-size:0.85rem;font-weight:600;border:1px solid var(--border);padding:7px 12px;border-radius:8px;cursor:pointer}
+    .astro-svg{width:100%;height:auto;display:block}
+    :root[data-theme="light"] .astro-svg .svg-bg{fill:#f8fafc}:root[data-theme="light"] .astro-svg .svg-inner-bg{fill:#ffffff}:root[data-theme="light"] .astro-svg .svg-label,:root[data-theme="light"] .astro-svg .svg-planet-text,:root[data-theme="light"] .astro-svg .svg-sign{fill:#0f172a}:root[data-theme="light"] .astro-svg .svg-muted{fill:#475569}:root[data-theme="light"] .astro-svg .svg-planet-bg{fill:#ffffff}
+    :root[data-theme="classic"] .astro-svg .svg-bg{fill:#fffdf7}:root[data-theme="classic"] .astro-svg .svg-inner-bg{fill:#faf4e8}:root[data-theme="classic"] .astro-svg .svg-label,:root[data-theme="classic"] .astro-svg .svg-planet-text,:root[data-theme="classic"] .astro-svg .svg-sign{fill:#2c2216}:root[data-theme="classic"] .astro-svg .svg-muted{fill:#6b5842}:root[data-theme="classic"] .astro-svg .svg-planet-bg{fill:#fffdf7}
+    .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+    table{width:100%;border-collapse:collapse;font-size:0.88rem}
+    th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--border)}
+    thead th{background:var(--surface-2);color:var(--muted);font-size:0.76rem;text-transform:uppercase}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 style="margin:0 0 6px;font-size:1.65rem;">🌃 Небо сейчас ({{.NowFormatted}})</h1>
+        <p style="margin:0;color:var(--muted);">Актуальная транзитная карта планет, фаза Луны, ретроградность и аспекты в реальном времени.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/horoscope">🔮 Гороскоп</a>
+        <a class="export-link" href="/retrograde">↩️ Ретроградность</a>
+        <a class="export-link" href="/catalog">📖 Справочник</a>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
+        <a class="export-link" href="/divination">🃏 Гадания</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    <div class="grid-2">
+      <div class="card"><h3 style="margin:0 0 12px;">Колесо текущего момента</h3>{{.WheelSVG}}</div>
+      <div class="card"><h3 style="margin:0 0 12px;">Матрица текущих аспектов</h3>{{.AspectGridSVG}}</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 12px;">Положения планет прямо сейчас</h3>
+      {{if .Result.Traditional}}
+        <p style="margin:0 0 12px;color:var(--muted);font-size:0.9rem;">
+          Луна: <strong style="color:var(--text);">{{.Result.Traditional.MoonPhase}}</strong> ({{printf "%.0f" .Result.Traditional.MoonIllumPct}}%, {{.Result.Traditional.LunarDay}}-й лунный день)
+        </p>
+      {{end}}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Планета</th><th>Знак</th><th>Градус</th><th>Склон.</th><th>Накшатра</th><th>Статус</th></tr></thead>
+          <tbody>
+            {{range .Result.Positions}}
+              <tr>
+                <td>{{.Symbol}} {{.Name}}{{if .Retrograde}} <strong style="color:var(--danger);">℞</strong>{{end}}{{if .Stationary}} <span class="badge">S</span>{{end}}</td>
+                <td>{{.SignSymbol}} {{.SignName}}</td>
+                <td>{{printf "%.2f" .DegreeInSign}}°</td>
+                <td>{{printf "%+.1f" .Declination}}°{{if .OutOfBounds}} <span class="badge" style="color:var(--danger);">OOB</span>{{end}}</td>
+                <td>{{.Nakshatra}} ({{.Pada}})</td>
+                <td>{{.Dignity}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>(function(){const b=document.getElementById('theme-toggle'),t=['dark','light','classic'],l={dark:'🌙 Тёмная',light:'☀️ Светлая',classic:'📜 Классика'};function s(){b.textContent=l[document.documentElement.getAttribute('data-theme')||'dark']||l.dark;}s();b.addEventListener('click',()=>{const c=document.documentElement.getAttribute('data-theme')||'dark',n=t[(t.indexOf(c)+1)%t.length];document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('astro_theme',n);}catch(e){}s();});})();</script>
+</body>
+</html>

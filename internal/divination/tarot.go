@@ -34,7 +34,9 @@ var tarotSpreads = []SpreadOption{
 	{ID: "triplet_love", System: "tarot", Name: "Триплет на человека: Мысли — Чувства — Действия (3 карты)", Count: 3, Description: "Показывает внутренний настрой, эмоции и реальные шаги загаданного человека."},
 	{ID: "two_paths", System: "tarot", Name: "Выбор из двух путей (5 карт)", Count: 5, Description: "Сравнение Варианта А и Варианта Б при принятии решения (работа, переезд, отношения)."},
 	{ID: "station_for_two", System: "tarot", Name: "Вокзал для двоих (7 карт)", Count: 7, Description: "Классический парный расклад: мысли, чувства и намерения обоих партнёров + общий вектор союза."},
+	{ID: "chakras_7", System: "tarot", Name: "Чакровый расклад (7 карт)", Count: 7, Description: "Энергетический баланс по 7 центрам: от базовой безопасности и денег до миссии и интуиции."},
 	{ID: "celtic_cross", System: "tarot", Name: "Кельтский крест (10 карт)", Count: 10, Description: "Глубокий многомерный расклад: суть, блок, корни, окружение, страхи и итоговый вектор."},
+	{ID: "wheel_of_year", System: "tarot", Name: "Колесо года (12 карт)", Count: 12, Description: "Большой годовой прогноз на 12 сфер / месяцев: ресурсы, дом, карьера, любовь, кризисы и итог."},
 }
 
 var tarotPositions = map[string][]spreadPos{
@@ -83,6 +85,29 @@ var tarotPositions = map[string][]spreadPos{
 		{Name: "8. Внешнее окружение", Meaning: "Влияние людей, обстоятельств и среды."},
 		{Name: "9. Надежды и опасения", Meaning: "Внутренние ожидания и скрытые тревоги."},
 		{Name: "10. Итог", Meaning: "Кульминация и итоговый вектор развития."},
+	},
+	"chakras_7": {
+		{Name: "1. Муладхара (База и тело)", Meaning: "Здоровье, безопасность, физическая опора и базовые финансы."},
+		{Name: "2. Свадхистана (Удовольствие)", Meaning: "Чувственность, творческий поток, эмоции и радость жизни."},
+		{Name: "3. Манипура (Воля и карьера)", Meaning: "Самореализация, границы, статус, деньги через действие."},
+		{Name: "4. Анахата (Сердце)", Meaning: "Любовь, принятие, доверие и искренние связи."},
+		{Name: "5. Вишудха (Слово и проявление)", Meaning: "Коммуникация, голос, творческое самовыражение и честность."},
+		{Name: "6. Аджна (Интуиция и разум)", Meaning: "Ясность мышления, предвидение и понимание скрытых связей."},
+		{Name: "7. Сахасрара (Смысл и путь)", Meaning: "Высшая цель, духовный ориентир и главный урок периода."},
+	},
+	"wheel_of_year": {
+		{Name: "1. Личность и старт", Meaning: "Личная энергия и главный настрой года / 1-й месяц."},
+		{Name: "2. Финансы и ресурсы", Meaning: "Деньги, доходы и материальная база / 2-й месяц."},
+		{Name: "3. Общение и обучение", Meaning: "Поездки, контакты, документы и новые навыки / 3-й месяц."},
+		{Name: "4. Дом и семья", Meaning: "Жильё, родные, внутренний тыл / 4-й месяц."},
+		{Name: "5. Любовь и творчество", Meaning: "Романтика, дети, вдохновение и хобби / 5-й месяц."},
+		{Name: "6. Работа и здоровье", Meaning: "Режим, рутина, самочувствие и служение / 6-й месяц."},
+		{Name: "7. Партнёрство и брак", Meaning: "Союзы, контракты и открытые отношения / 7-й месяц."},
+		{Name: "8. Трансформация и риски", Meaning: "Крупные вложения, кризисы и обновление / 8-й месяц."},
+		{Name: "9. Горизонты и смыслы", Meaning: "Дальние поездки, высшее обучение и мировоззрение / 9-й месяц."},
+		{Name: "10. Карьера и статус", Meaning: "Достижения, цели, признание и амбиции / 10-й месяц."},
+		{Name: "11. Друзья и планы", Meaning: "Сообщества, единомышленники и мечты / 11-й месяц."},
+		{Name: "12. Итог и тайное", Meaning: "Завершение цикла, уединение и скрытые итоги / 12-й месяц."},
 	},
 }
 
@@ -216,13 +241,69 @@ func castTarot(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 		deck[i], deck[j] = deck[j], deck[i]
 	}
 
+	// Support manual card selection from physical deck by ID or Name
+	chosen := make([]tarotCardSpec, 0, spreadOpt.Count)
+	used := map[string]bool{}
+	for _, raw := range req.ManualCards {
+		key := strings.TrimSpace(raw)
+		if key == "" {
+			continue
+		}
+		for _, c := range deck {
+			if !used[c.ID] && (strings.EqualFold(c.ID, key) || strings.EqualFold(c.Name, key)) {
+				chosen = append(chosen, c)
+				used[c.ID] = true
+				break
+			}
+		}
+		if len(chosen) >= spreadOpt.Count {
+			break
+		}
+	}
+	for _, c := range deck {
+		if len(chosen) >= spreadOpt.Count {
+			break
+		}
+		if !used[c.ID] {
+			chosen = append(chosen, c)
+			used[c.ID] = true
+		}
+	}
+
+	// Pick bottom card from remaining deck
+	var bottomCard *DivinationCard
+	for i := len(deck) - 1; i >= 0; i-- {
+		c := deck[i]
+		if !used[c.ID] {
+			bottomCard = &DivinationCard{
+				Position:     0,
+				PositionName: "Дно колоды (скрытый фон)",
+				ID:           c.ID,
+				Name:         c.Name,
+				Symbol:       c.Symbol,
+				Subtitle:     c.Subtitle,
+				Element:      c.Element,
+				AstroLink:    c.AstroLink,
+				Number:       c.Number,
+				CanReverse:   true,
+				Keywords:     c.Keywords,
+				Meaning:      c.Upright,
+				Advice:       c.Advice,
+			}
+			break
+		}
+	}
+
 	positions := tarotPositions[spreadOpt.ID]
 	items := make([]DivinationCard, 0, spreadOpt.Count)
 	elemBal := map[string]int{}
 	sumNum := 0
+	majorCount := 0
+	suitCount := map[string]int{}
+	rankCount := map[string]int{}
 
 	for i := 0; i < spreadOpt.Count; i++ {
-		c := deck[i]
+		c := chosen[i]
 		rev := req.AllowReversed && rng.Intn(4) == 0 // ~25% reversed when enabled
 		meaning := c.Upright
 		if rev {
@@ -232,6 +313,15 @@ func castTarot(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 			elemBal[c.Element]++
 		}
 		sumNum += c.Number
+		if strings.HasPrefix(c.ID, "maj_") {
+			majorCount++
+		} else {
+			parts := strings.SplitN(c.ID, "_", 2)
+			if len(parts) == 2 {
+				suitCount[parts[0]]++
+				rankCount[parts[1]]++
+			}
+		}
 
 		pos := positions[i]
 		items = append(items, DivinationCard{
@@ -253,6 +343,22 @@ func castTarot(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 		})
 	}
 
+	var patterns []string
+	if majorCount >= 2 && majorCount*2 >= len(items) {
+		patterns = append(patterns, fmt.Sprintf("Преобладают Старшие Арканы (%d из %d): ситуация имеет судьбоносный и кармический характер.", majorCount, len(items)))
+	}
+	suitNames := map[string]string{"wands": "Жезлы (Огонь/воля)", "cups": "Кубки (Вода/чувства)", "swords": "Мечи (Воздух/мысли)", "pentacles": "Пентакли (Земля/материя)"}
+	for sKey, sCnt := range suitCount {
+		if sCnt >= 2 && sCnt*2 >= len(items) {
+			patterns = append(patterns, fmt.Sprintf("Доминирует масть %s (%d карт) — главный фокус именно в этой сфере.", suitNames[sKey], sCnt))
+		}
+	}
+	for rank, rCnt := range rankCount {
+		if rCnt >= 2 {
+			patterns = append(patterns, fmt.Sprintf("Повтор ранга «%s» (%d карты): тема этого ранга ключевая и повторяется на разных уровнях.", rank, rCnt))
+		}
+	}
+
 	qNum := reduce22(sumNum)
 	qArc := astro.LookupArcana(qNum)
 	quint := fmt.Sprintf("%d Аркан — «%s»: %s", qArc.Number, qArc.Name, qArc.WorkOut)
@@ -267,6 +373,9 @@ func castTarot(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 	}
 	synthesis := fmt.Sprintf("Выпало карт: %d (%s). Квинтэссенция расклада — %d Аркан «%s» (%s).",
 		len(items), strings.Join(names, ", "), qArc.Number, qArc.Name, qArc.Keywords)
+	if len(patterns) > 0 {
+		synthesis += " " + strings.Join(patterns, " ")
+	}
 
 	return DivinationResult{
 		System:         "tarot",
@@ -278,6 +387,8 @@ func castTarot(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 		CreatedAt:      now,
 		Sky:            sky,
 		Items:          items,
+		BottomCard:     bottomCard,
+		Patterns:       patterns,
 		Quintessence:   quint,
 		ElementBalance: elemBal,
 		Synthesis:      synthesis,

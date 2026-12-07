@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Справочник: Знаки, Звёзды, Словарь и Родились сегодня — Astro Service</title>
+  <script>(function(){try{document.documentElement.setAttribute('data-theme',localStorage.getItem('astro_theme')||'dark');}catch(e){}})();</script>
+  <style>
+    :root{--bg:#020617;--bg-grad:radial-gradient(circle at top,#0f172a 0%,#020617 70%);--surface:#0f172a;--surface-2:#1e293b;--border:#334155;--text:#f8fafc;--muted:#94a3b8;--accent:#38bdf8;}
+    :root[data-theme="light"]{--bg:#f8fafc;--bg-grad:radial-gradient(circle at top,#e0f2fe 0%,#f8fafc 70%);--surface:#ffffff;--surface-2:#f1f5f9;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0284c7;}
+    :root[data-theme="classic"]{--bg:#f6efe2;--bg-grad:radial-gradient(circle at top,#fdf8ee 0%,#efe4cf 75%);--surface:#fffdf7;--surface-2:#efe6d5;--border:#d4c4a8;--text:#2c2216;--muted:#6b5842;--accent:#9a5b13;}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg-grad);color:var(--text);min-height:100vh;line-height:1.5}
+    .container{max-width:1200px;margin:0 auto;padding:28px 20px 60px}
+    header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:20px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+    .item{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px}
+    .badge{display:inline-block;background:var(--surface-2);border:1px solid var(--border);color:var(--accent);padding:3px 9px;border-radius:999px;font-size:0.78rem;font-weight:600}
+    .export-link,.btn-secondary{color:var(--accent);background:var(--surface-2);text-decoration:none;font-size:0.85rem;font-weight:600;border:1px solid var(--border);padding:7px 12px;border-radius:8px;cursor:pointer}
+    .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+    table{width:100%;border-collapse:collapse;font-size:0.88rem}
+    th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--border)}
+    thead th{background:var(--surface-2);color:var(--muted);font-size:0.76rem;text-transform:uppercase}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 style="margin:0 0 6px;font-size:1.65rem;">📖 Астрологический каталог и «Родились сегодня»</h1>
+        <p style="margin:0;color:var(--muted);">12 знаков Зодиака, 24 неподвижные звезды, 22 Аркана, словарь терминов и известные личности ({{.TodayDate}}).</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/sky">🌃 Небо сейчас</a>
+        <a class="export-link" href="/horoscope">🔮 Гороскоп</a>
+        <a class="export-link" href="/retrograde">↩️ Ретроградность</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">🎂 Известные личности ({{.TodayDate}} / этот месяц)</h2>
+      <div class="grid">
+        {{range .Notable}}
+          <div class="item">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong>{{.Name}}</strong>
+              {{if .ExactDay}}<span class="badge">Сегодня!</span>{{end}}
+            </div>
+            <div style="font-size:0.84rem;color:var(--muted);margin:4px 0 8px;">{{.Role}} · {{.BirthDate}} · {{.City}}</div>
+            <a class="export-link" style="font-size:0.78rem;padding:4px 8px;" href="/?dates={{.BirthDate}}&city={{.City}}&lat={{.Lat}}&lon={{.Lon}}&time_unknown=1">Построить карту →</a>
+          </div>
+        {{end}}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">♈ 12 знаков Зодиака</h2>
+      <div class="grid">
+        {{range .Signs}}
+          <div class="item">
+            <div style="font-size:1.1rem;font-weight:700;">{{.Symbol}} {{.Name}}</div>
+            <div style="font-size:0.85rem;color:var(--muted);">Стихия: {{.Element}} · Крест: {{.Modality}}</div>
+          </div>
+        {{end}}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">⭐ Каталог 24 ярчайших неподвижных звёзд (с прецессией)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Звезда</th><th>Латинское имя</th><th>Текущая долгота</th><th>Знак</th></tr></thead>
+          <tbody>
+            {{range .Stars}}
+              <tr><td><strong>{{.NameRu}}</strong></td><td>{{.Name}}</td><td>{{printf "%.2f" .LonNow}}°</td><td>{{.Sign}}</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 12px;font-size:1.2rem;">📚 Алфавитный словарь терминов</h2>
+      <div class="grid">
+        {{range .Glossary}}
+          <div class="item">
+            <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px;"><strong>{{.Term}}</strong><span class="badge">{{.Category}}</span></div>
+            <div style="font-size:0.85rem;color:var(--muted);">{{.Summary}}</div>
+          </div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+  <script>(function(){const b=document.getElementById('theme-toggle'),t=['dark','light','classic'],l={dark:'🌙 Тёмная',light:'☀️ Светлая',classic:'📜 Классика'};function s(){b.textContent=l[document.documentElement.getAttribute('data-theme')||'dark']||l.dark;}s();b.addEventListener('click',()=>{const c=document.documentElement.getAttribute('data-theme')||'dark',n=t[(t.indexOf(c)+1)%t.length];document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('astro_theme',n);}catch(e){}s();});})();</script>
+</body>
+</html>

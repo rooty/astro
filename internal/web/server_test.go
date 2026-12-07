@@ -494,3 +494,62 @@ func TestCalendarICSAndAIEndpoints(t *testing.T) {
 		t.Fatalf("expected 503 when AI keys unset, got %d: %s", recAI.Code, recAI.Body.String())
 	}
 }
+
+func TestPublicShowcasesAndDivinationNote(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	st, err := store.NewStore(filepath.Join(t.TempDir(), "astro.json"))
+	if err != nil {
+		t.Fatalf("NewStore failed: %v", err)
+	}
+	srv.SetStore(st)
+	handler := srv.Routes()
+
+	for _, path := range []string{"/sky", "/retrograde?year=2026", "/horoscope?period=weekly", "/catalog"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 for %s, got %d", path, rec.Code)
+		}
+	}
+
+	prof, _ := st.CreateProfile("", "Тестер")
+	form := url.Values{
+		"profile_id": {prof.ID},
+		"system":     {"lenormand"},
+		"spread":     {"len_3"},
+		"question":   {"Тест заметки"},
+	}
+	reqDiv := httptest.NewRequest(http.MethodPost, "/divination", strings.NewReader(form.Encode()))
+	reqDiv.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recDiv := httptest.NewRecorder()
+	handler.ServeHTTP(recDiv, reqDiv)
+	if recDiv.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /divination, got %d", recDiv.Code)
+	}
+	updated, _ := st.GetProfile("", prof.ID)
+	if len(updated.Divinations) != 1 {
+		t.Fatalf("expected 1 saved divination, got %d", len(updated.Divinations))
+	}
+	divID := updated.Divinations[0].ID
+
+	noteForm := url.Values{
+		"profile_id": {prof.ID},
+		"div_id":     {divID},
+		"note":       {"Сбылось точно в срок!"},
+	}
+	reqNote := httptest.NewRequest(http.MethodPost, "/divination/note", strings.NewReader(noteForm.Encode()))
+	reqNote.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recNote := httptest.NewRecorder()
+	handler.ServeHTTP(recNote, reqNote)
+	if recNote.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 on /divination/note, got %d", recNote.Code)
+	}
+	afterNote, _ := st.GetProfile("", prof.ID)
+	if afterNote.Divinations[0].Note != "Сбылось точно в срок!" {
+		t.Fatalf("expected saved note, got %q", afterNote.Divinations[0].Note)
+	}
+}

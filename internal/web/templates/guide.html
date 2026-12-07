@@ -308,6 +308,14 @@
         <li><strong>Печать / PDF и AI-разбор:</strong> кнопка <em>«🖨️ Печать / PDF»</em> формирует чистую печатную версию отчёта без лишних форм; кнопка <em>«📋 Промпт для AI»</em> копирует готовый промпт с полными данными расчёта, а при наличии <code>GEMINI_API_KEY</code> или <code>OPENAI_API_KEY</code> в <code>.env</code> работает живой <em>«✨ AI-разбор»</em>.</li>
       </ul>
     </div>
+    <div class="panel">
+      <h2>🌃 Витрины (/sky, /horoscope, /retrograde, /catalog), Гадания (/divination) и Telegram-бот</h2>
+      <ul style="margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.93rem;">
+        <li><strong>Публичные витрины без заполнения формы:</strong> <a href="/sky">/sky</a> (небо сейчас и эфемериды), <a href="/horoscope">/horoscope</a> (прогноз для 12 знаков), <a href="/retrograde">/retrograde</a> (ретроградные планеты на год) и <a href="/catalog">/catalog</a> (знаки, 24 звезды, словарь терминов и «Родились сегодня»).</li>
+        <li><strong>Расширенный раздел гаданий (<a href="/divination">/divination</a>):</strong> Таро (включая «Колесо года» 12 карт и «Чакровый расклад» 7 карт, паттерны, дно колоды, доп. карту и ручной ввод физической колоды), Оракул Ленорман (36 карт + Гранд Табло), МАК-карты, Игральные карты (36), Руны (Футарк / Славянские / Огам + SVG-биндруна), И-Цзин (с ядерной гексаграммой), Геомантия (Щит 15 фигур), Астрокубики, заметки «Что произошло на самом деле» и статистика профиля.</li>
+        <li><strong>Встроенный Telegram-бот:</strong> при наличии <code>TELEGRAM_BOT_TOKEN</code> в <code>.env</code> автоматически запускается long-polling с командами <code>/tarot</code>, <code>/rune</code>, <code>/iching</code>, <code>/dice</code>, <code>/lenormand</code>, <code>/sky</code>, <code>/retro</code>, <code>/transit YYYY-MM-DD</code>.</li>
+      </ul>
+    </div>
   </div>
   <script>
     (function () {

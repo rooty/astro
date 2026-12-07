@@ -146,7 +146,11 @@
         <span class="badge">{{.Version}}</span>
         <a class="export-link" href="/">← Астрология</a>
         <a class="export-link" href="/calendar">📅 Календарь</a>
-        <a class="export-link" href="/guide">📖 Справка</a>
+        <a class="export-link" href="/sky">🌃 Небо сейчас</a>
+        <a class="export-link" href="/horoscope">🔮 Гороскоп</a>
+        <a class="export-link" href="/retrograde">↩️ Ретро</a>
+        <a class="export-link" href="/catalog">📖 Каталог</a>
+        <a class="export-link" href="/guide">📘 Справка</a>
         <button class="btn-secondary" type="button" onclick="window.print()">🖨️ PDF</button>
         <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
         {{if .User}}
@@ -162,8 +166,12 @@
       <input type="hidden" id="system-input" name="system" value="{{.System}}" />
       <div class="tabs">
         <button type="button" class="tab-btn {{if eq .System "tarot"}}active{{end}}" data-sys="tarot">🃏 Таро (78 карт)</button>
-        <button type="button" class="tab-btn {{if eq .System "runes"}}active{{end}}" data-sys="runes">🪨 Скандинавские руны</button>
-        <button type="button" class="tab-btn {{if eq .System "iching"}}active{{end}}" data-sys="iching">☯️ И-Цзин (64 гексаграммы)</button>
+        <button type="button" class="tab-btn {{if eq .System "lenormand"}}active{{end}}" data-sys="lenormand">🦢 Ленорман (36)</button>
+        <button type="button" class="tab-btn {{if eq .System "mac"}}active{{end}}" data-sys="mac">🖼️ МАК-карты</button>
+        <button type="button" class="tab-btn {{if eq .System "playing"}}active{{end}}" data-sys="playing">♥️ Игральные (36)</button>
+        <button type="button" class="tab-btn {{if eq .System "runes"}}active{{end}}" data-sys="runes">🪨 Руны</button>
+        <button type="button" class="tab-btn {{if eq .System "iching"}}active{{end}}" data-sys="iching">☯️ И-Цзин (64)</button>
+        <button type="button" class="tab-btn {{if eq .System "geomancy"}}active{{end}}" data-sys="geomancy">⚏ Геомантия (16)</button>
         <button type="button" class="tab-btn {{if eq .System "astrodice"}}active{{end}}" data-sys="astrodice">🎲 Астрокубики</button>
       </div>
 
@@ -190,9 +198,21 @@
             </select>
           </div>
         {{end}}
+        <div id="opt-tradition" style="display: none;">
+          <label for="rune-tradition-select">Традиция рун</label>
+          <select id="rune-tradition-select" name="rune_tradition">
+            <option value="futhark" {{if eq .RuneTradition "futhark"}}selected{{end}}>Скандинавские (Старший Футарк, 24)</option>
+            <option value="slavic" {{if eq .RuneTradition "slavic"}}selected{{end}}>Славянские руны (18)</option>
+            <option value="ogham" {{if eq .RuneTradition "ogham"}}selected{{end}}>Кельтский Огам (20 деревьев)</option>
+          </select>
+        </div>
         <div style="grid-column: 1 / -1;">
           <label for="question-input">Ваш вопрос или намерение (опционально)</label>
           <input id="question-input" name="question" type="text" placeholder="Например: На что обратить внимание в новом проекте на этой неделе?" value="{{.Question}}" />
+        </div>
+        <div id="opt-manual" style="grid-column: 1 / -1; display: none;">
+          <label for="manual-cards-input">Ручной ввод из физической колоды (ID или точные названия карт через запятую, опционально)</label>
+          <input id="manual-cards-input" name="manual_cards" type="text" placeholder="Например: 0. Шут, I. Маг, Туз Кубков" value="{{.ManualCards}}" />
         </div>
       </div>
 
@@ -254,8 +274,16 @@
             <h3 style="margin: 0 0 8px;">Гексаграмма #{{.Result.IChing.PrimaryNumber}} {{.Result.IChing.PrimarySymbol}} {{.Result.IChing.PrimaryName}}</h3>
             <p style="margin: 0 0 6px;">{{.Result.IChing.PrimarySummary}}</p>
             <p style="margin: 0 0 10px; color: var(--accent);"><strong>Совет:</strong> {{.Result.IChing.PrimaryAdvice}}</p>
+            {{if .Result.IChing.NuclearNumber}}
+              <p style="margin: 0 0 8px; color: var(--muted);"><strong>Ядерная (скрытая) гексаграмма → #{{.Result.IChing.NuclearNumber}} {{.Result.IChing.NuclearSymbol}} {{.Result.IChing.NuclearName}}:</strong> {{.Result.IChing.NuclearSummary}}</p>
+            {{end}}
             {{if .Result.IChing.HasChanging}}
               <p style="margin: 0 0 10px;"><strong>Переход → #{{.Result.IChing.TransformedNumber}} {{.Result.IChing.TransformedSymbol}} {{.Result.IChing.TransformedName}}:</strong> {{.Result.IChing.TransformedSummary}}</p>
+            {{end}}
+            {{if .Result.IChing.ChangedLines}}
+              <ul style="margin: 0 0 10px 18px; padding: 0; font-size: 0.88rem;">
+                {{range .Result.IChing.ChangedLines}}<li>{{.}}</li>{{end}}
+              </ul>
             {{end}}
             <div style="display: flex; flex-wrap: wrap; gap: 6px;">
               {{range .Result.IChing.Lines}}<span class="badge">Линия {{.Number}}: {{.Label}}</span>{{end}}
@@ -264,10 +292,25 @@
         {{end}}
 
         <div id="div-svg-wrap" style="max-width: 740px; margin-bottom: 14px;">{{.ResultSVG}}</div>
+        {{if .BindruneHTML}}
+          <div style="max-width: 280px; margin-bottom: 14px;">{{.BindruneHTML}}</div>
+        {{end}}
+
+        <div style="margin-bottom: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <button id="draw-extra-btn" class="btn-secondary" type="button">➕ Доп. карта (уточнение)</button>
+          <div id="extra-card-box" style="font-size: 0.9rem; color: var(--accent);"></div>
+        </div>
 
         <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 0.92rem;">
+          {{if .Result.Significator}}<div style="margin-bottom: 6px;"><strong>Авто-сигнификатор профиля:</strong> {{.Result.Significator}}</div>{{end}}
           {{if .Result.Quintessence}}<div style="margin-bottom: 6px;"><strong>Квинтэссенция расклада:</strong> {{.Result.Quintessence}}</div>{{end}}
           {{if .Result.RuneFormula}}<div style="margin-bottom: 6px;"><strong>Поддерживающая формула:</strong> {{.Result.RuneFormula}}</div>{{end}}
+          {{if .Result.BottomCard}}<div style="margin-bottom: 6px;"><strong>Дно колоды (скрытый фон):</strong> {{.Result.BottomCard.Symbol}} {{.Result.BottomCard.Name}} — {{.Result.BottomCard.Meaning}}</div>{{end}}
+          {{if .Result.Patterns}}
+            <div style="margin-bottom: 6px;"><strong>Паттерны расклада:</strong>
+              <ul style="margin: 4px 0 0 18px; padding: 0;">{{range .Result.Patterns}}<li>{{.}}</li>{{end}}</ul>
+            </div>
+          {{end}}
           <div><strong>Общий синтез:</strong> {{.Result.Synthesis}}</div>
         </div>
       </div>
@@ -276,16 +319,32 @@
     {{if .ActiveProfile}}
       <div class="panel">
         <h3 style="margin: 0 0 12px;">Сохранённые гадания: {{.ActiveProfile.Name}} ({{len .ActiveProfile.Divinations}})</h3>
+        {{if .Stats}}
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 0.85rem;">
+            <span class="badge">Всего раскладов: {{.Stats.Total}}</span>
+            {{if .Stats.DominantElement}}<span class="badge">Ведущая стихия: {{.Stats.DominantElement}}</span>{{end}}
+            {{range .Stats.TopCards}}<span class="badge">{{.Name}} ×{{.Count}}</span>{{end}}
+          </div>
+        {{end}}
         {{if .ActiveProfile.Divinations}}
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Дата</th><th>Система</th><th>Расклад / Вопрос</th><th>Действия</th></tr></thead>
+              <thead><tr><th>Дата</th><th>Система</th><th>Расклад / Вопрос / Заметка</th><th>Действия</th></tr></thead>
               <tbody>
                 {{range .ActiveProfile.Divinations}}
                   <tr>
                     <td style="color: var(--muted);">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
                     <td><strong>{{.Result.SystemName}}</strong></td>
-                    <td>{{.Result.SpreadName}}{{if .Result.Question}}<br/><span style="color: var(--muted); font-size: 0.82rem;">«{{.Result.Question}}»</span>{{end}}</td>
+                    <td>
+                      {{.Result.SpreadName}}
+                      {{if .Result.Question}}<br/><span style="color: var(--muted); font-size: 0.82rem;">«{{.Result.Question}}»</span>{{end}}
+                      <form method="POST" action="/divination/note" style="margin: 6px 0 0; display: flex; gap: 6px; align-items: center;">
+                        <input type="hidden" name="profile_id" value="{{$.ActiveProfile.ID}}" />
+                        <input type="hidden" name="div_id" value="{{.ID}}" />
+                        <input type="text" name="note" value="{{.Note}}" placeholder="Что произошло на самом деле?" style="padding: 5px 8px; font-size: 0.8rem; min-width: 210px;" />
+                        <button class="btn-secondary" type="submit" style="padding: 4px 8px; font-size: 0.78rem;">💾</button>
+                      </form>
+                    </td>
                     <td style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                       <a class="export-link" href="/divination?profile_id={{$.ActiveProfile.ID}}&div_id={{.ID}}">Открыть</a>
                       {{if .ShareToken}}
@@ -348,6 +407,8 @@
       const spreadDesc = document.getElementById('spread-desc');
       const optRev = document.getElementById('opt-reversed');
       const optWyrd = document.getElementById('opt-wyrd');
+      const optTrad = document.getElementById('opt-tradition');
+      const optManual = document.getElementById('opt-manual');
       const currentSpread = "{{.Spread}}";
 
       function syncSpreads(sys, preferred) {
@@ -363,6 +424,8 @@
         updateDesc();
         optRev.style.display = (sys === 'tarot' || sys === 'runes') ? 'flex' : 'none';
         optWyrd.style.display = (sys === 'runes') ? 'flex' : 'none';
+        if (optTrad) optTrad.style.display = (sys === 'runes') ? 'block' : 'none';
+        if (optManual) optManual.style.display = (sys === 'tarot') ? 'block' : 'none';
       }
       function updateDesc() {
         const cur = spreads.find(s => s.id === spreadSel.value);
@@ -423,6 +486,24 @@
             copyAi.textContent = '✅ Скопировано!';
             setTimeout(function () { copyAi.textContent = '📋 Промпт для AI'; }, 2000);
           });
+        });
+      }
+      const extraBtn = document.getElementById('draw-extra-btn');
+      if (extraBtn) {
+        extraBtn.addEventListener('click', async function () {
+          const sys = sysInput.value || 'tarot';
+          const singleSpread = sys === 'runes' ? 'odin' : (sys === 'lenormand' ? 'len_3' : (sys === 'mac' ? 'mac_1' : (sys === 'playing' ? 'play_1' : 'single')));
+          const resp = await fetch('/api/divination', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ system: sys === 'iching' || sys === 'geomancy' || sys === 'astrodice' ? 'tarot' : sys, spread: singleSpread, mode: 'live', allow_reversed: true })
+          });
+          if (!resp.ok) return;
+          const d = await resp.json();
+          if (d.items && d.items.length > 0) {
+            const c = d.items[0];
+            document.getElementById('extra-card-box').innerHTML = '<strong>Уточнение:</strong> ' + c.symbol + ' ' + c.name + (c.reversed ? ' (перев.)' : '') + ' — ' + c.meaning;
+          }
         });
       }
     })();

@@ -10,6 +10,10 @@ type DivinationRequest struct {
 	Mode          string    `json:"mode,omitempty"` // "live" (crypto/rand) or "daily" (deterministic)
 	AllowReversed bool      `json:"allow_reversed"`
 	IncludeWyrd   bool      `json:"include_wyrd"`
+	RuneTradition string    `json:"rune_tradition,omitempty"` // "futhark", "slavic", "ogham"
+	ManualCards   []string  `json:"manual_cards,omitempty"`
+	ExtraForPos   int       `json:"extra_for_pos,omitempty"`
+	Significator  string    `json:"significator,omitempty"`
 	ProfileID     string    `json:"profile_id,omitempty"`
 	At            time.Time `json:"at,omitempty"`
 }
@@ -58,6 +62,11 @@ type IChingResult struct {
 	PrimarySymbol      string       `json:"primary_symbol"`
 	PrimarySummary     string       `json:"primary_summary"`
 	PrimaryAdvice      string       `json:"primary_advice"`
+	NuclearNumber      int          `json:"nuclear_number,omitempty"`
+	NuclearName        string       `json:"nuclear_name,omitempty"`
+	NuclearSymbol      string       `json:"nuclear_symbol,omitempty"`
+	NuclearSummary     string       `json:"nuclear_summary,omitempty"`
+	ChangedLines       []string     `json:"changed_lines,omitempty"`
 	HasChanging        bool         `json:"has_changing"`
 	TransformedNumber  int          `json:"transformed_number,omitempty"`
 	TransformedName    string       `json:"transformed_name,omitempty"`
@@ -90,6 +99,10 @@ type DivinationResult struct {
 	IChing         *IChingResult    `json:"iching,omitempty"`
 	Quintessence   string           `json:"quintessence,omitempty"`
 	RuneFormula    string           `json:"rune_formula,omitempty"`
+	BindruneSVG    string           `json:"bindrune_svg,omitempty"`
+	BottomCard     *DivinationCard  `json:"bottom_card,omitempty"`
+	Patterns       []string         `json:"patterns,omitempty"`
+	Significator   string           `json:"significator,omitempty"`
 	ElementBalance map[string]int   `json:"element_balance,omitempty"`
 	Synthesis      string           `json:"synthesis"`
 }

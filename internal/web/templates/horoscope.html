@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Гороскоп по знакам Зодиака — Astro Service</title>
+  <script>(function(){try{document.documentElement.setAttribute('data-theme',localStorage.getItem('astro_theme')||'dark');}catch(e){}})();</script>
+  <style>
+    :root{--bg:#020617;--bg-grad:radial-gradient(circle at top,#0f172a 0%,#020617 70%);--surface:#0f172a;--surface-2:#1e293b;--border:#334155;--text:#f8fafc;--muted:#94a3b8;--accent:#38bdf8;}
+    :root[data-theme="light"]{--bg:#f8fafc;--bg-grad:radial-gradient(circle at top,#e0f2fe 0%,#f8fafc 70%);--surface:#ffffff;--surface-2:#f1f5f9;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--accent:#0284c7;}
+    :root[data-theme="classic"]{--bg:#f6efe2;--bg-grad:radial-gradient(circle at top,#fdf8ee 0%,#efe4cf 75%);--surface:#fffdf7;--surface-2:#efe6d5;--border:#d4c4a8;--text:#2c2216;--muted:#6b5842;--accent:#9a5b13;}
+    *{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg-grad);color:var(--text);min-height:100vh;line-height:1.5}
+    .container{max-width:1200px;margin:0 auto;padding:28px 20px 60px}
+    header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px}
+    .badge{display:inline-block;background:var(--surface-2);border:1px solid var(--border);color:var(--accent);padding:3px 9px;border-radius:999px;font-size:0.78rem;font-weight:600}
+    .export-link,.btn-secondary{color:var(--accent);background:var(--surface-2);text-decoration:none;font-size:0.85rem;font-weight:600;border:1px solid var(--border);padding:7px 12px;border-radius:8px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 style="margin:0 0 6px;font-size:1.65rem;">🔮 Гороскоп по знакам Зодиака ({{.NowFormatted}})</h1>
+        <p style="margin:0;color:var(--muted);">Ежедневный и недельный прогноз на базе реальных текущих транзитов Солнца, Луны, Венеры, Марса и Юпитера.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/sky">🌃 Небо сейчас</a>
+        <a class="export-link" href="/retrograde">↩️ Ретроградность</a>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
+        <a class="export-link" href="/divination">🃏 Гадания</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      {{range .Forecasts}}
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:1.15rem;">{{.SignSymbol}} {{.SignName}}</h3>
+            <span class="badge">{{.Element}}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="badge">Любовь {{.LoveScore}}%</span>
+            <span class="badge">Дела {{.WorkScore}}%</span>
+            <span class="badge">Энергия {{.EnergyScore}}%</span>
+          </div>
+          <p style="margin:0 0 8px;font-size:0.9rem;">{{.DailyText}}</p>
+          <p style="margin:0;font-size:0.85rem;color:var(--muted);">{{.WeeklyText}}</p>
+        </div>
+      {{end}}
+    </div>
+  </div>
+  <script>(function(){const b=document.getElementById('theme-toggle'),t=['dark','light','classic'],l={dark:'🌙 Тёмная',light:'☀️ Светлая',classic:'📜 Классика'};function s(){b.textContent=l[document.documentElement.getAttribute('data-theme')||'dark']||l.dark;}s();b.addEventListener('click',()=>{const c=document.documentElement.getAttribute('data-theme')||'dark',n=t[(t.indexOf(c)+1)%t.length];document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('astro_theme',n);}catch(e){}s();});})();</script>
+</body>
+</html>

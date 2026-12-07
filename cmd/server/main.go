@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"astro-service/internal/auth"
 	"astro-service/internal/config"
 	"astro-service/internal/store"
+	"astro-service/internal/tgbot"
 	"astro-service/internal/web"
 )
 
@@ -49,6 +51,12 @@ func main() {
 	}
 	srv.SetStore(st)
 	log.Printf("Profile store loaded from %s", dataFile)
+
+	if bot := tgbot.NewFromEnv(); bot != nil {
+		go bot.Start(context.Background())
+	} else {
+		log.Printf("Telegram bot disabled (set TELEGRAM_BOT_TOKEN to enable)")
+	}
 
 	log.Printf("Astro service listening on http://localhost%s", addr)
 	if err := http.ListenAndServe(addr, srv.Routes()); err != nil {

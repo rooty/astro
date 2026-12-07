@@ -130,3 +130,48 @@ func TestAllDivinationSpreadsAndDailyDeterminism(t *testing.T) {
 		}
 	}
 }
+
+func TestExtendedSystemsAndFeatures(t *testing.T) {
+	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
+
+	// New Tarot spreads + BottomCard + ManualCards
+	wheelRes, err := Cast(DivinationRequest{
+		System:      "tarot",
+		Spread:      "wheel_of_year",
+		ManualCards: []string{"maj_0", "I. Маг"},
+		At:          now,
+	})
+	if err != nil || len(wheelRes.Items) != 12 || wheelRes.BottomCard == nil {
+		t.Fatalf("wheel_of_year failed: err=%v items=%d bottom=%v", err, len(wheelRes.Items), wheelRes.BottomCard)
+	}
+	if wheelRes.Items[0].ID != "maj_0" || wheelRes.Items[1].ID != "maj_1" {
+		t.Fatalf("manual cards not honored: got %s, %s", wheelRes.Items[0].ID, wheelRes.Items[1].ID)
+	}
+
+	// Slavic Runes & Celtic Ogham + Bindrune SVG
+	for _, trad := range []string{"slavic", "ogham"} {
+		rRes, err := Cast(DivinationRequest{System: "runes", Spread: "norns", RuneTradition: trad, At: now})
+		if err != nil || len(rRes.Items) != 3 || !strings.HasPrefix(rRes.BindruneSVG, "<svg") {
+			t.Fatalf("rune tradition %s failed: err=%v svg=%q", trad, err, rRes.BindruneSVG)
+		}
+	}
+
+	// I-Ching Nuclear Hexagram
+	icRes, err := Cast(DivinationRequest{System: "iching", At: now})
+	if err != nil || icRes.IChing == nil || icRes.IChing.NuclearNumber < 1 || icRes.IChing.NuclearNumber > 64 {
+		t.Fatalf("iching nuclear hexagram invalid: %+v", icRes.IChing)
+	}
+
+	// Lenormand, MAC, Geomancy, Playing Cards
+	for _, sys := range []string{"lenormand", "mac", "geomancy", "playing"} {
+		for _, sp := range SpreadsForSystem(sys) {
+			res, err := Cast(DivinationRequest{System: sys, Spread: sp.ID, At: now})
+			if err != nil || len(res.Items) != sp.Count {
+				t.Fatalf("%s/%s failed: err=%v items=%d want=%d", sys, sp.ID, err, len(res.Items), sp.Count)
+			}
+			if svg := RenderDivinationSVG(res); !strings.HasPrefix(svg, "<svg") {
+				t.Fatalf("invalid SVG for %s/%s", sys, sp.ID)
+			}
+		}
+	}
+}

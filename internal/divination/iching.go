@@ -166,18 +166,50 @@ func castIChing(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSo
 	pHex := HexagramByNumber(pNum)
 	pSym := hexagramSymbol(pNum)
 
+	// Nuclear (hidden) hexagram: lower = lines 2-3-4 (indices 1,2,3), upper = lines 3-4-5 (indices 2,3,4)
+	var nucLower, nucUpper int
+	for k := 0; k < 3; k++ {
+		if lines[1+k].Yang {
+			nucLower |= 1 << k
+		}
+		if lines[2+k].Yang {
+			nucUpper |= 1 << k
+		}
+	}
+	nucNum := kingWenTable[nucLower][nucUpper]
+	nucHex := HexagramByNumber(nucNum)
+	nucSym := hexagramSymbol(nucNum)
+
+	var changedNotes []string
+	for _, ln := range lines {
+		if ln.Changing {
+			note := fmt.Sprintf("Линия %d (%d): ", ln.Number, ln.Value)
+			if ln.Value == 9 {
+				note += "Старый Ян достигает пика и уступает место мягкости — не пережимайте ситуацию."
+			} else {
+				note += "Старая Инь накапливает силу и переходит к действию — пора выходить из пассивности."
+			}
+			changedNotes = append(changedNotes, note)
+		}
+	}
+
 	res := &IChingResult{
 		PrimaryNumber:  pNum,
 		PrimaryName:    pHex.Name,
 		PrimarySymbol:  pSym,
 		PrimarySummary: pHex.Summary,
 		PrimaryAdvice:  pHex.Advice,
+		NuclearNumber:  nucNum,
+		NuclearName:    nucHex.Name,
+		NuclearSymbol:  nucSym,
+		NuclearSummary: nucHex.Summary,
+		ChangedLines:   changedNotes,
 		HasChanging:    hasChanging,
 		Lines:          lines,
 	}
 
-	synthesis := fmt.Sprintf("Выпала гексаграмма #%d %s «%s»: %s Совет: %s",
-		pNum, pSym, pHex.Name, pHex.Summary, pHex.Advice)
+	synthesis := fmt.Sprintf("Выпала гексаграмма #%d %s «%s»: %s Скрытая (ядерная) гексаграмма — #%d %s «%s». Совет: %s",
+		pNum, pSym, pHex.Name, pHex.Summary, nucNum, nucSym, nucHex.Name, pHex.Advice)
 
 	if hasChanging {
 		tNum := kingWenTable[transLowerBits][transUpperBits]

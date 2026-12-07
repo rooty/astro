@@ -22,6 +22,7 @@ type SavedDivination struct {
 	ID         string                      `json:"id"`
 	CreatedAt  time.Time                   `json:"created_at"`
 	ShareToken string                      `json:"share_token,omitempty"`
+	Note       string                      `json:"note,omitempty"`
 	Result     divination.DivinationResult `json:"result"`
 }
 
@@ -388,6 +389,30 @@ func (s *Store) AddDivination(ownerEmail, profileID string, res divination.Divin
 		return item, nil
 	}
 	return SavedDivination{}, fmt.Errorf("профиль %s не найден", profileID)
+}
+
+// UpdateDivinationNote saves or updates a user reflection note ("что произошло на самом деле") on a reading.
+func (s *Store) UpdateDivinationNote(ownerEmail, profileID, divID, note string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	owner := strings.ToLower(strings.TrimSpace(ownerEmail))
+	for i := range s.profiles {
+		if s.profiles[i].ID != profileID {
+			continue
+		}
+		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
+			return errors.New("доступ к профилю запрещён")
+		}
+		for j := range s.profiles[i].Divinations {
+			if s.profiles[i].Divinations[j].ID == divID {
+				s.profiles[i].Divinations[j].Note = strings.TrimSpace(note)
+				return s.saveLocked()
+			}
+		}
+		return fmt.Errorf("расклад %s не найден", divID)
+	}
+	return fmt.Errorf("профиль %s не найден", profileID)
 }
 
 // DeleteDivination removes a saved divination reading from a profile.

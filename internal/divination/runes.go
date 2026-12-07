@@ -2,6 +2,7 @@ package divination
 
 import (
 	"fmt"
+	"html"
 	"strings"
 	"time"
 )
@@ -96,6 +97,77 @@ var wyrdRune = runeSpec{
 	Advice:   "Примите неизвестность с доверием и не форсируйте ответ.",
 }
 
+// SlavicRunes lists 18 Slavic Vendic runes.
+var SlavicRunes = []runeSpec{
+	{ID: "mir", Name: "Мир (Белобог)", Symbol: "Ψ", Aett: "Славянские руны", Element: "Воздух", Number: 1, CanReverse: true, Keywords: "свет, лад, защита рода", Upright: "Гармония, покровительство высших сил, мирное решение и защита семьи.", Reversed: "Внутренний разлад, нехватка покоя.", Advice: "Берегите лад внутри и вокруг себя."},
+	{ID: "chernobog", Name: "Чернобог", Symbol: "ᛉ", Aett: "Славянские руны", Element: "Земля", Number: 2, CanReverse: false, Keywords: "слом старого, тень, обновление", Upright: "Разрушение отживших связей или иллюзий, расчищающее путь новому.", Advice: "Отпустите то, что больше не работает."},
+	{ID: "alatyr", Name: "Алатырь", Symbol: "Ж", Aett: "Славянские руны", Element: "Земля", Number: 3, CanReverse: false, Keywords: "центр, камень-основа, баланс", Upright: "Точка равновесия и фундаментальный порядок вещей.", Advice: "Опирайтесь на центр и вечные ценности."},
+	{ID: "raduga", Name: "Радуга", Symbol: "ᚱ", Aett: "Славянские руны", Element: "Огонь", Number: 4, CanReverse: false, Keywords: "дорога, радость, путь к цели", Upright: "Лёгкая дорога, удачная поездка, вдохновение в пути.", Advice: "Начинайте движение — дорога открыта."},
+	{ID: "nuzhda", Name: "Нужда", Symbol: "ᚾ", Aett: "Славянские руны", Element: "Земля", Number: 5, CanReverse: false, Keywords: "предел, дисциплина, фокус", Upright: "Необходимость отсечь лишнее и сосредоточиться на самом важном.", Advice: "Примите разумные ограничения ради главного результата."},
+	{ID: "krada", Name: "Крада", Symbol: "ᚲ", Aett: "Славянские руны", Element: "Огонь", Number: 6, CanReverse: false, Keywords: "огонь очищения, намерение", Upright: "Очищение помыслов и воплощение ясного намерения в реальность.", Advice: "Оставьте сомнения и действуйте искренне."},
+	{ID: "treba", Name: "Треба", Symbol: "ᛏ", Aett: "Славянские руны", Element: "Огонь", Number: 7, CanReverse: false, Keywords: "жертва, твёрдость, победа", Upright: "Победа духа через осознанный вклад и верность делу.", Advice: "Будьте готовы вложить силы в то, что действительно важно."},
+	{ID: "sila", Name: "Сила", Symbol: "ᛊ", Aett: "Славянские руны", Element: "Огонь", Number: 8, CanReverse: false, Keywords: "мощь, воля, триумф", Upright: "Победа, полнота энергии, здоровье и уверенный прорыв.", Advice: "Действуйте смело, ваша воля сейчас крепка."},
+	{ID: "veter", Name: "Ветер", Symbol: "ᚹ", Aett: "Славянские руны", Element: "Воздух", Number: 9, CanReverse: true, Keywords: "дух, творчество, весть", Upright: "Свежий ветер перемен, вдохновение и важная новость.", Reversed: "Суета, распыление внимания.", Advice: "Ловите поток идей, но не теряйте ориентир."},
+	{ID: "bereginya", Name: "Берегиня", Symbol: "ᛒ", Aett: "Славянские руны", Element: "Вода", Number: 10, CanReverse: false, Keywords: "материнство, забота, защита", Upright: "Плодородие, мягкая защита дома и бережный рост.", Advice: "Позаботьтесь о себе, близких и своём пространстве."},
+	{ID: "ud", Name: "Уд", Symbol: "ᚢ", Aett: "Славянские руны", Element: "Огонь", Number: 11, CanReverse: false, Keywords: "страсть, созидание, импульс", Upright: "Мощный творческий и жизненный импульс, притяжение.", Advice: "Направьте страсть в созидательное русло."},
+	{ID: "lelya", Name: "Леля", Symbol: "ᛚ", Aett: "Славянские руны", Element: "Вода", Number: 12, CanReverse: false, Keywords: "весна, любовь, поток", Upright: "Обновление чувств, нежность, интуитивная радость.", Advice: "Откройте сердце лёгкости и живому чувству."},
+	{ID: "rok", Name: "Рок", Symbol: "ᛜ", Aett: "Славянские руны", Element: "Эфир", Number: 13, CanReverse: false, Keywords: "судьба, тайна, неизбежность", Upright: "Глубинный поворот судьбы, который нужно принять с доверием.", Advice: "Не спорьте с ходом времени — наблюдайте знаки."},
+	{ID: "opora", Name: "Опора", Symbol: "ᛟ", Aett: "Славянские руны", Element: "Земля", Number: 14, CanReverse: false, Keywords: "род, фундамент, предки", Upright: "Надёжная поддержка семьи, традиций и накопленного опыта.", Advice: "Укрепляйте корни и опирайтесь на проверенных людей."},
+	{ID: "dazhdbog", Name: "Даждьбог", Symbol: "ᛞ", Aett: "Славянские руны", Element: "Огонь", Number: 15, CanReverse: false, Keywords: "благо, дар, процветание", Upright: "Щедрый урожай, благополучие, успешное завершение сделки.", Advice: "Принимайте дары с благодарностью и делитесь теплом."},
+	{ID: "perun", Name: "Перун", Symbol: "ᚦ", Aett: "Славянские руны", Element: "Огонь", Number: 16, CanReverse: false, Keywords: "молния, закон, защита", Upright: "Решительная защита правды, быстрый прорыв и наведение порядка.", Advice: "Отстаивайте честную позицию твёрдо и прямо."},
+	{ID: "est", Name: "Есть", Symbol: "ᛖ", Aett: "Славянские руны", Element: "Вода", Number: 17, CanReverse: false, Keywords: "жизнь, рост, течение", Upright: "Естественное движение жизни, здоровье и плавное развитие.", Advice: "Продолжайте идти шаг за шагом — всё идёт своим чередом."},
+	{ID: "istok", Name: "Исток", Symbol: "ᛁ", Aett: "Славянские руны", Element: "Вода", Number: 18, CanReverse: false, Keywords: "тишина, начало, кристаллизация", Upright: "Глубокая пауза перед новым циклом, накопление ясности.", Advice: "Сохраняйте тишину, чтобы услышать верный импульс."},
+}
+
+// OghamRunes lists 20 Celtic Ogham tree letters.
+var OghamRunes = []runeSpec{
+	{ID: "beith", Name: "Бейт (Берёза)", Symbol: "ᚁ", Aett: "Огам · 1 атт", Element: "Воздух", Number: 1, Keywords: "начало, очищение, обновление", Upright: "Чистый старт, освобождение от прошлого, свежая энергия.", Advice: "Начинайте с лёгким сердцем."},
+	{ID: "luis", Name: "Луис (Рябина)", Symbol: "ᚂ", Aett: "Огам · 1 атт", Element: "Огонь", Number: 2, Keywords: "защита, проницательность", Upright: "Оберег от иллюзий и тонкое распознавание чужих намерений.", Advice: "Слушайте интуицию и берегите границы."},
+	{ID: "fearn", Name: "Ферн (Ольха)", Symbol: "ᚃ", Aett: "Огам · 1 атт", Element: "Вода", Number: 3, Keywords: "стойкость, мост, смелость", Upright: "Надёжная опора на зыбкой почве, решимость в испытании.", Advice: "Смело переходите через порог."},
+	{ID: "saille", Name: "Сайлле (Ива)", Symbol: "ᚄ", Aett: "Огам · 1 атт", Element: "Вода", Number: 4, Keywords: "гибкость, луна, чувства", Upright: "Глубокая интуиция, гибкое прохождение кризиса, сны.", Advice: "Не ломайтесь — гнитесь как ива."},
+	{ID: "nion", Name: "Нион (Ясень)", Symbol: "ᚅ", Aett: "Огам · 1 атт", Element: "Воздух", Number: 5, Keywords: "связь миров, масштаб", Upright: "Широкое видение причинно-следственных связей.", Advice: "Смотрите на ситуацию сверху, целиком."},
+	{ID: "huath", Name: "Уат (Боярышник)", Symbol: "ᚆ", Aett: "Огам · 2 атт", Element: "Земля", Number: 6, Keywords: "пауза, защита, терпение", Upright: "Пора притормозить, укрепить границы и не спешить.", Advice: "Подождите, пока туман рассеется."},
+	{ID: "duir", Name: "Дуир (Дуб)", Symbol: "ᚇ", Aett: "Огам · 2 атт", Element: "Земля", Number: 7, Keywords: "сила, врата, авторитет", Upright: "Мощь, открытые двери, крепкое здоровье и зрелое лидерство.", Advice: "Опирайтесь на свою силу и входите в открытые врата."},
+	{ID: "tinne", Name: "Тинне (Падуб)", Symbol: "ᚈ", Aett: "Огам · 2 атт", Element: "Огонь", Number: 8, Keywords: "воин, защита, баланс сил", Upright: "Готовность защищать важное и справедливый отпор.", Advice: "Действуйте смело, но без лишней агрессии."},
+	{ID: "coll", Name: "Колл (Орешник)", Symbol: "ᚉ", Aett: "Огам · 2 атт", Element: "Воздух", Number: 9, Keywords: "мудрость, озарение, наука", Upright: "Внезапная идея, мастерство, плод долгого изучения.", Advice: "Записывайте инсайты и применяйте знания."},
+	{ID: "quert", Name: "Кверт (Яблоня)", Symbol: "ᚊ", Aett: "Огам · 2 атт", Element: "Вода", Number: 10, Keywords: "красота, выбор, исцеление", Upright: "Гармония, эстетика, сердечный выбор и восстановление.", Advice: "Выберите то, что приносит радость душе."},
+	{ID: "muin", Name: "Муин (Виноградная лоза)", Symbol: "ᚋ", Aett: "Огам · 3 атт", Element: "Земля", Number: 11, Keywords: "урожай, правда, экстаз", Upright: "Итоги созрели, правда выходит наружу, празднование.", Advice: "Будьте искренни и пожинайте плоды."},
+	{ID: "gort", Name: "Горт (Плющ)", Symbol: "ᚌ", Aett: "Огам · 3 атт", Element: "Земля", Number: 12, Keywords: "спираль, упорство, рост", Upright: "Постепенный, но неуклонный подъём шаг за шагом.", Advice: "Не бросайте начатое на полпути."},
+	{ID: "ngetal", Name: "Нгетал (Тростник)", Symbol: "ᚍ", Aett: "Огам · 3 атт", Element: "Вода", Number: 13, Keywords: "прямой путь, исцеление", Upright: "Восстановление порядка, прямой выстрел в цель.", Advice: "Уберите лишние петли и идите прямо."},
+	{ID: "straif", Name: "Страйф (Тёрн)", Symbol: "ᚎ", Aett: "Огам · 3 атт", Element: "Огонь", Number: 14, Keywords: "испытание, судьба, закалка", Upright: "Необходимый кризис, закаляющий характер.", Advice: "Примите вызов с достоинством."},
+	{ID: "ruis", Name: "Руис (Бузина)", Symbol: "ᚏ", Aett: "Огам · 3 атт", Element: "Вода", Number: 15, Keywords: "завершение, регенерация", Upright: "Конец старого цикла и быстрое возрождение.", Advice: "Отпустите прошлое — начинается новый виток."},
+	{ID: "ailm", Name: "Айлм (Сосна / Пихта)", Symbol: "ᚐ", Aett: "Огам · 4 атт", Element: "Воздух", Number: 16, Keywords: "ясность, высота, перспектива", Upright: "Чистый взгляд вдаль, освобождение от мелких тревог.", Advice: "Смотрите на горизонт, а не под ноги."},
+	{ID: "onn", Name: "Онн (Утёсник)", Symbol: "ᚑ", Aett: "Огам · 4 атт", Element: "Огонь", Number: 17, Keywords: "свет, сбор энергии", Upright: "Приток солнечной энергии и оптимизма даже в трудное время.", Advice: "Собирайте свет и делитесь им."},
+	{ID: "ur", Name: "Ур (Вереск)", Symbol: "ᚒ", Aett: "Огам · 4 атт", Element: "Земля", Number: 18, Keywords: "страсть, сердце, тепло", Upright: "Исцеление эмоций, нежность и душевное тепло.", Advice: "Позвольте себе чувствовать глубоко."},
+	{ID: "eadhadh", Name: "Эдад (Осина)", Symbol: "ᚓ", Aett: "Огам · 4 атт", Element: "Воздух", Number: 19, Keywords: "преодоление страха, речь", Upright: "Победа над тревогой, смелое слово и поддержка.", Advice: "Говорите правду, даже если голос дрожит."},
+	{ID: "idad", Name: "Идад (Тис)", Symbol: "ᚔ", Aett: "Огам · 4 атт", Element: "Эфир", Number: 20, Keywords: "вечность, предок, мудрость", Upright: "Глубинная трансформация, связь с родом и долголетие идей.", Advice: "Доверяйте времени и вечным смыслам."},
+}
+
+func buildBindruneSVG(items []DivinationCard, formula string) string {
+	var b strings.Builder
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" class="astro-svg divination-svg">`)
+	b.WriteString(`<rect class="svg-bg" width="100%" height="100%" fill="#0f172a" rx="14"/>`)
+	b.WriteString(`<text class="svg-muted" x="130" y="22" fill="#94a3b8" font-size="10.5" text-anchor="middle">Рунический став (Вязаная руна)</text>`)
+	// Outer protective ring and central axis
+	b.WriteString(`<circle cx="130" cy="118" r="74" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7"/>`)
+	b.WriteString(`<line x1="130" y1="42" x2="130" y2="194" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"/>`)
+	// Overlay up to 3 drawn runes along the central stave
+	maxN := len(items)
+	if maxN > 3 {
+		maxN = 3
+	}
+	offsets := []float64{0, -18, 18}
+	colors := []string{"#f8fafc", "#38bdf8", "#a855f7"}
+	for i := 0; i < maxN; i++ {
+		dy := offsets[i]
+		b.WriteString(fmt.Sprintf(`<text x="130" y="%.0f" fill="%s" font-size="78" font-weight="700" text-anchor="middle" dominant-baseline="central" opacity="0.82">%s</text>`,
+			118+dy, colors[i%len(colors)], html.EscapeString(items[i].Symbol)))
+	}
+	b.WriteString(fmt.Sprintf(`<text class="svg-muted" x="130" y="208" fill="#94a3b8" font-size="9" text-anchor="middle">%s</text>`, html.EscapeString(truncateRunes(formula, 38))))
+	b.WriteString(`</svg>`)
+	return b.String()
+}
+
 func castRunes(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSource) (DivinationResult, error) {
 	spreadID := req.Spread
 	if spreadID == "" {
@@ -114,9 +186,22 @@ func castRunes(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 		return DivinationResult{}, fmt.Errorf("неизвестный рунический расклад: %s", spreadID)
 	}
 
-	bag := make([]runeSpec, 0, len(ElderFuthark)+1)
-	bag = append(bag, ElderFuthark...)
-	if req.IncludeWyrd {
+	var sourceDeck []runeSpec
+	sysTitle := "Скандинавские руны (Старший Футарк)"
+	switch strings.ToLower(strings.TrimSpace(req.RuneTradition)) {
+	case "slavic":
+		sourceDeck = SlavicRunes
+		sysTitle = "Славянские руны (18 рун)"
+	case "ogham":
+		sourceDeck = OghamRunes
+		sysTitle = "Кельтский Огам (20 деревьев)"
+	default:
+		sourceDeck = ElderFuthark
+	}
+
+	bag := make([]runeSpec, 0, len(sourceDeck)+1)
+	bag = append(bag, sourceDeck...)
+	if req.IncludeWyrd && (req.RuneTradition == "" || req.RuneTradition == "futhark") {
 		bag = append(bag, wyrdRune)
 	}
 	for i := len(bag) - 1; i > 0; i-- {
@@ -178,7 +263,7 @@ func castRunes(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 
 	return DivinationResult{
 		System:         "runes",
-		SystemName:     "Скандинавские руны (Старший Футарк)",
+		SystemName:     sysTitle,
 		Spread:         spreadOpt.ID,
 		SpreadName:     spreadOpt.Name,
 		Mode:           req.Mode,
@@ -187,6 +272,7 @@ func castRunes(req DivinationRequest, now time.Time, sky SkyBackdrop, rng rngSou
 		Sky:            sky,
 		Items:          items,
 		RuneFormula:    formula,
+		BindruneSVG:    buildBindruneSVG(items, formula),
 		ElementBalance: elemBal,
 		Synthesis:      synthesis,
 	}, nil
