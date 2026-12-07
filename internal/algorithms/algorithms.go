@@ -254,6 +254,24 @@ func NewRegistry() *Registry {
 			summary: "Карта релокации: натальные планеты в сетке домов нового города.",
 			opts:    calcOptions{HouseMode: housePlacidus, OrbScale: 1.0},
 		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "composite",
+				Name:        "Композит (средние точки пары)",
+				Description: "Единая средняя карта отношений: вычисляет средние точки (midpoints) между одноимёнными планетами двух карт.",
+			},
+			summary: "Композитная карта (средние точки пары)",
+			opts:    calcOptions{Predictive: predComposite, HouseMode: houseEqual, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "davison",
+				Name:        "Карта Дэвисона (отношения во времени)",
+				Description: "Реальная астрологическая карта, построенная на средний момент времени между датами рождения обоих партнёров.",
+			},
+			summary: "Карта Дэвисона (средний момент времени пары)",
+			opts:    calcOptions{Predictive: predDavison, HouseMode: housePlacidus, OrbScale: 1.0},
+		},
 	}
 
 	for _, alg := range builtins {
@@ -306,6 +324,8 @@ const (
 	predSolarReturn
 	predLunarReturn
 	predSynastry
+	predComposite
+	predDavison
 )
 
 type aspectSpec struct {
@@ -406,15 +426,40 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		calcTime = partnerTime
 		crossGroup = "Синастрия"
 		summary = fmt.Sprintf("Синастрия: %s и %s.", input.Date.Format("2006-01-02"), partnerTime.Format("2006-01-02"))
+	case predComposite:
+		partnerTime := eventTime
+		if input.PartnerDate != nil && !input.PartnerDate.IsZero() {
+			partnerTime = input.PartnerDate.UTC()
+		}
+		calcTime = partnerTime
+		summary = fmt.Sprintf("Композитная карта (средние точки): %s и %s.", input.Date.Format("2006-01-02"), partnerTime.Format("2006-01-02"))
+	case predDavison:
+		partnerTime := eventTime
+		if input.PartnerDate != nil && !input.PartnerDate.IsZero() {
+			partnerTime = input.PartnerDate.UTC()
+		}
+		calcTime = input.Date.UTC().Add(partnerTime.Sub(input.Date.UTC()) / 2)
+		summary = fmt.Sprintf("Карта Дэвисона (среднее время %s): %s и %s.", calcTime.Format("2006-01-02 15:04 UTC"), input.Date.Format("2006-01-02"), partnerTime.Format("2006-01-02"))
 	}
 
 	jd := astro.JulianDay(calcTime)
 
 	var rawLons map[string]float64
+	var rawBefore, rawAfter map[string]float64
 	if opts.Heliocentric {
 		rawLons = astro.ComputeHeliocentricLongitudes(jd)
+	} else if opts.Predictive == predComposite {
+		lons1 := astro.ComputeTropicalLongitudes(natalJD)
+		lons2 := astro.ComputeTropicalLongitudes(jd)
+		rawLons = make(map[string]float64, len(lons1))
+		for k, l1 := range lons1 {
+			l2 := lons2[k]
+			rawLons[k] = midpointLon(l1, l2)
+		}
 	} else {
 		rawLons = astro.ComputeTropicalLongitudes(jd)
+		rawBefore = astro.ComputeTropicalLongitudes(jd - 0.25)
+		rawAfter = astro.ComputeTropicalLongitudes(jd + 0.25)
 	}
 
 	var shiftDeg float64
@@ -513,6 +558,20 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 
 		dignity, score := computeDignity(body.ID, signIdx)
 
+		retro := false
+		if rawBefore != nil && rawAfter != nil && body.ID != "sun" && body.ID != "moon" && body.ID != "lilith" && body.ID != "selena" {
+			diff := rawAfter[body.ID] - rawBefore[body.ID]
+			for diff > 180 {
+				diff -= 360
+			}
+			for diff < -180 {
+				diff += 360
+			}
+			if diff < 0 {
+				retro = true
+			}
+		}
+
 		positions = append(positions, domain.PlanetPosition{
 			ID:           body.ID,
 			Name:         name,
@@ -527,6 +586,7 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 			House:        house,
 			Dignity:      dignity,
 			AfetikaScore: score,
+			Retrograde:   retro,
 		})
 	}
 
@@ -578,6 +638,7 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	patterns := DetectAspectPatterns(positions)
 	stars := FindStarConjunctions(jd, positions, 1.5)
 	hemispheres := ComputeHemispheres(positions)
+	traditional := ComputeTraditionalInfo(positions, asc, input.Date.UTC(), eventTime, input.TimeUnknown)
 
 	return domain.ChartResult{
 		Input:          input,
@@ -597,7 +658,19 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		Patterns:       patterns,
 		Stars:          stars,
 		Hemispheres:    hemispheres,
+		Traditional:    traditional,
 	}, nil
+}
+
+func midpointLon(a, b float64) float64 {
+	diff := b - a
+	for diff > 180 {
+		diff -= 360
+	}
+	for diff < -180 {
+		diff += 360
+	}
+	return astro.NormalizeDeg(a + diff/2.0)
 }
 
 // signRulerID maps sign index (0=Aries..11=Pisces) to its modern/Russian-school planetary ruler ID.

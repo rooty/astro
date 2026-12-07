@@ -185,10 +185,17 @@ func RenderWheelSVG(res domain.ChartResult) string {
 			`<circle class="svg-planet-bg" cx="%.2f" cy="%.2f" r="17" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>`,
 			px, py,
 		))
+		retroSuffix := ""
+		if p.Retrograde {
+			retroSuffix = " ℞"
+		}
 		b.WriteString(fmt.Sprintf(
-			`<text class="svg-planet-text" x="%.2f" y="%.2f" fill="#ffffff" font-size="18" font-weight="700" font-family="'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols', sans-serif" text-anchor="middle" dominant-baseline="central"><title>%s: %.1f° %s</title>%s</text>`,
-			px, py, html.EscapeString(p.Name), p.DegreeInSign, html.EscapeString(p.SignName), html.EscapeString(p.Symbol),
+			`<text class="svg-planet-text" x="%.2f" y="%.2f" fill="#ffffff" font-size="18" font-weight="700" font-family="'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols', sans-serif" text-anchor="middle" dominant-baseline="central"><title>%s%s: %.1f° %s</title>%s</text>`,
+			px, py, html.EscapeString(p.Name), retroSuffix, p.DegreeInSign, html.EscapeString(p.SignName), html.EscapeString(p.Symbol),
 		))
+		if p.Retrograde {
+			b.WriteString(fmt.Sprintf(`<text x="%.2f" y="%.2f" fill="#fb7185" font-size="9" font-weight="700" text-anchor="middle">℞</text>`, px+15, py-11))
+		}
 	}
 
 	// Center label with subtle backdrop so aspect lines stay crisp around it

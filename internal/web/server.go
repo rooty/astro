@@ -67,8 +67,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /share/{token}", s.handlePublicShare)
 	mux.HandleFunc("GET /share/{token}/svg", s.handlePublicShareSVG)
 	mux.HandleFunc("GET /share/{token}/csv", s.handlePublicShareCSV)
+	mux.HandleFunc("GET /share/{token}/md", s.handlePublicShareMD)
 	mux.HandleFunc("GET /export/svg", s.handleExportSVG)
 	mux.HandleFunc("GET /export/csv", s.handleExportCSV)
+	mux.HandleFunc("GET /export/md", s.handleExportMD)
 	mux.HandleFunc("GET /api/cities", s.handleAPICities)
 	mux.HandleFunc("GET /api/profiles", s.handleAPIProfiles)
 	mux.HandleFunc("POST /api/profiles", s.handleAPICreateProfile)
@@ -610,6 +612,35 @@ func (s *Server) handlePublicShareCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeCSV(w, r.URL.Query().Get("kind"), calc.Result)
+}
+
+func (s *Server) handlePublicShareMD(w http.ResponseWriter, r *http.Request) {
+	if s.store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	_, calc, ok := s.store.GetByShareToken(r.PathValue("token"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	writeMD(w, calc.Result)
+}
+
+func (s *Server) handleExportMD(w http.ResponseWriter, r *http.Request) {
+	res, err := s.calculateFromQuery(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeMD(w, res)
+}
+
+func writeMD(w http.ResponseWriter, res domain.ChartResult) {
+	md := render.RenderMarkdown(res)
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="astro-%s.md"`, res.AlgorithmID))
+	_, _ = w.Write([]byte(md))
 }
 
 func (s *Server) handleExportSVG(w http.ResponseWriter, r *http.Request) {

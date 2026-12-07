@@ -20,8 +20,8 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 25 {
-		t.Fatalf("expected 25 algorithms, got %d", len(list))
+	if len(list) != 27 {
+		t.Fatalf("expected 27 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
@@ -142,6 +142,15 @@ func TestRegistryAndAlgorithms(t *testing.T) {
 	lrDiff := math.Abs(astro.NormalizeDeg(lrMoon - natalMoon))
 	if lrDiff > 0.1 && math.Abs(lrDiff-360.0) > 0.1 {
 		t.Fatalf("expected lunar_return Moon to match natal Moon (%f), got %f", natalMoon, lrMoon)
+	}
+
+	// Verify TraditionalInfo is populated
+	trop := resMap["tropical_equal"]
+	if trop.Traditional == nil || trop.Traditional.Sect == "" || trop.Traditional.MoonPhase == "" || trop.Traditional.ProfectionHouse == 0 {
+		t.Fatalf("expected TraditionalInfo to be populated, got %+v", trop.Traditional)
+	}
+	if len(resMap["composite"].Positions) != 10 || len(resMap["davison"].Positions) != 10 {
+		t.Fatal("expected 10 positions for composite and davison")
 	}
 }
 

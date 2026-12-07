@@ -48,6 +48,7 @@ type PlanetPosition struct {
 	House        int      `json:"house"`
 	Dignity      string   `json:"dignity"`
 	AfetikaScore int      `json:"afetika_score"`
+	Retrograde   bool     `json:"retrograde,omitempty"`
 }
 
 // Aspect describes an angular relationship between two celestial bodies.
@@ -99,6 +100,21 @@ type HemisphereSummary struct {
 	South int `json:"south"`
 }
 
+// TraditionalInfo holds classical Hellenistic/traditional chart metrics.
+type TraditionalInfo struct {
+	Sect            string  `json:"sect"`
+	MoonPhase       string  `json:"moon_phase"`
+	MoonIllumPct    float64 `json:"moon_illum_pct"`
+	LunarDay        int     `json:"lunar_day"`
+	FortuneSign     string  `json:"fortune_sign"`
+	FortuneDegree   float64 `json:"fortune_degree"`
+	FortuneHouse    int     `json:"fortune_house,omitempty"`
+	ProfectionAge   int     `json:"profection_age"`
+	ProfectionHouse int     `json:"profection_house"`
+	ProfectionSign  string  `json:"profection_sign"`
+	ProfectionLord  string  `json:"profection_lord"`
+}
+
 // BalanceEntry holds counts and percentages for a category.
 type BalanceEntry struct {
 	Label   string  `json:"label"`
@@ -125,6 +141,7 @@ type ChartResult struct {
 	Patterns       []AspectPattern    `json:"patterns,omitempty"`
 	Stars          []StarHit          `json:"stars,omitempty"`
 	Hemispheres    *HemisphereSummary `json:"hemispheres,omitempty"`
+	Traditional    *TraditionalInfo   `json:"traditional,omitempty"`
 }
 
 // AlgorithmInfo describes a selectable calculation algorithm.

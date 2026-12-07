@@ -3,6 +3,7 @@ package algorithms
 import (
 	"math"
 	"sort"
+	"time"
 
 	"astro-service/internal/astro"
 	"astro-service/internal/domain"
@@ -276,4 +277,120 @@ func ComputeHemispheres(positions []domain.PlanetPosition) *domain.HemisphereSum
 		return nil
 	}
 	return &h
+}
+
+var bodyNameByID = map[string]string{
+	"sun":     "Солнце",
+	"moon":    "Луна",
+	"mercury": "Меркурий",
+	"venus":   "Венера",
+	"mars":    "Марс",
+	"jupiter": "Юпитер",
+	"saturn":  "Сатурн",
+	"uranus":  "Уран",
+	"neptune": "Нептун",
+	"pluto":   "Плутон",
+}
+
+// ComputeTraditionalInfo calculates Sect, Moon Phase, Part of Fortune, and Annual Profection.
+func ComputeTraditionalInfo(positions []domain.PlanetPosition, asc float64, birthDate, eventDate time.Time, timeUnknown bool) *domain.TraditionalInfo {
+	var sunLon, moonLon float64
+	var sunHouse int
+	foundSun, foundMoon := false, false
+	for _, p := range positions {
+		if p.ID == "sun" {
+			sunLon = p.Longitude
+			sunHouse = p.House
+			foundSun = true
+		} else if p.ID == "moon" {
+			moonLon = p.Longitude
+			foundMoon = true
+		}
+	}
+	if !foundSun || !foundMoon {
+		return nil
+	}
+
+	// Sect: Day if Sun is above horizon (Houses 7..12) or angle above DSC..ASC
+	isDay := sunHouse >= 7 && sunHouse <= 12
+	if sunHouse == 0 {
+		// Fallback using angular distance from ASC
+		diffFromAsc := astro.NormalizeDeg(sunLon - asc)
+		isDay = diffFromAsc >= 180.0
+	}
+	sect := "Ночная"
+	if isDay {
+		sect = "Дневная"
+	}
+
+	// Moon phase & illumination
+	phaseAngle := astro.NormalizeDeg(moonLon - sunLon)
+	illum := (1.0 - math.Cos(phaseAngle*math.Pi/180.0)) / 2.0 * 100.0
+	lunarDay := int(math.Floor(phaseAngle/12.0)) + 1
+	if lunarDay < 1 {
+		lunarDay = 1
+	} else if lunarDay > 30 {
+		lunarDay = 30
+	}
+
+	var phaseName string
+	switch {
+	case phaseAngle < 22.5 || phaseAngle >= 337.5:
+		phaseName = "Новолуние"
+	case phaseAngle < 67.5:
+		phaseName = "Растущий серп"
+	case phaseAngle < 112.5:
+		phaseName = "Первая четверть"
+	case phaseAngle < 157.5:
+		phaseName = "Растущая Луна"
+	case phaseAngle < 202.5:
+		phaseName = "Полнолуние"
+	case phaseAngle < 247.5:
+		phaseName = "Убывающая Луна"
+	case phaseAngle < 292.5:
+		phaseName = "Последняя четверть"
+	default:
+		phaseName = "Старая Луна"
+	}
+
+	// Part of Fortune: Day = ASC + Moon - Sun; Night = ASC + Sun - Moon
+	var fortuneLon float64
+	if isDay {
+		fortuneLon = astro.NormalizeDeg(asc + moonLon - sunLon)
+	} else {
+		fortuneLon = astro.NormalizeDeg(asc + sunLon - moonLon)
+	}
+	fSignIdx := int(fortuneLon/30.0) % 12
+	fSign := astro.Signs[fSignIdx]
+	fHouse := 0
+	if !timeUnknown {
+		ascSign := int(asc/30.0) % 12
+		fHouse = ((fSignIdx - ascSign + 12) % 12) + 1
+	}
+
+	// Annual Profection for eventDate
+	age := int(math.Floor(eventDate.Sub(birthDate).Hours() / (24.0 * 365.2422)))
+	if age < 0 {
+		age = 0
+	}
+	profHouse := (age % 12) + 1
+	ascSign := int(asc/30.0) % 12
+	profSignIdx := (ascSign + profHouse - 1) % 12
+	profSign := astro.Signs[profSignIdx]
+	lordID := signRulerID[profSignIdx]
+	lordName := bodyNameByID[lordID]
+
+	return &domain.TraditionalInfo{
+		Sect:            sect,
+		MoonPhase:       phaseName,
+		MoonIllumPct:    math.Round(illum*10) / 10,
+		LunarDay:        lunarDay,
+		FortuneSign:     fSign.Name,
+		FortuneDegree:   math.Round(math.Mod(fortuneLon, 30.0)*100) / 100,
+		FortuneHouse:    fHouse,
+		ProfectionAge:   age,
+		ProfectionHouse: profHouse,
+		ProfectionSign:  profSign.Name,
+		ProfectionLord:  lordName,
+	}
 }

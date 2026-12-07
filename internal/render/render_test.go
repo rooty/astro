@@ -46,4 +46,9 @@ func TestRenderers(t *testing.T) {
 	if err != nil || !strings.Contains(aspCSV, "BodyA,Aspect,Group,BodyB") {
 		t.Fatalf("invalid aspects CSV: %v", err)
 	}
+
+	md := RenderMarkdown(res)
+	if !strings.Contains(md, "# Астрологический расчёт") || !strings.Contains(md, "## Положения небесных тел") {
+		t.Fatal("invalid Markdown output")
+	}
 }

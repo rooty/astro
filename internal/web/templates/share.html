@@ -174,6 +174,7 @@
         <p>{{.DateFormatted}}{{if .City}} · {{.City}}{{end}} — {{.Result.Chart.Summary}}</p>
       </div>
       <div style="display: flex; align-items: center; gap: 10px;">
+        <a class="export-link" href="/share/{{.Token}}/md">Скачать MD (для AI)</a>
         <span class="badge" title="Версия релиза">{{.Version}}</span>
         <button id="theme-toggle" class="btn-secondary" type="button" title="Переключить тему">🌙 Тёмная</button>
         <span class="badge">{{.Result.Chart.AlgorithmName}}</span>
@@ -210,8 +211,16 @@
       {{if or .Result.Chart.Patterns .Result.Chart.Stars .Result.Chart.Hemispheres}}
         <div class="card">
           <div class="card-head">
-            <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+            <h3>Структура карты: фигуры, звёзды, традиция</h3>
           </div>
+          {{if .Result.Chart.Traditional}}
+            <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); line-height: 1.5;">
+              Секта: <strong style="color: var(--text);">{{.Result.Chart.Traditional.Sect}}</strong> ·
+              Луна: <strong style="color: var(--text);">{{.Result.Chart.Traditional.MoonPhase}}</strong> ({{printf "%.0f" .Result.Chart.Traditional.MoonIllumPct}}%, {{.Result.Chart.Traditional.LunarDay}}-й день) ·
+              Фортуна: <strong style="color: var(--text);">{{printf "%.1f" .Result.Chart.Traditional.FortuneDegree}}° {{.Result.Chart.Traditional.FortuneSign}}</strong> ·
+              Профекция ({{.Result.Chart.Traditional.ProfectionAge}} лет): <strong style="color: var(--text);">{{.Result.Chart.Traditional.ProfectionHouse}}-й дом ({{.Result.Chart.Traditional.ProfectionLord}})</strong>
+            </p>
+          {{end}}
           {{if .Result.Chart.Hemispheres}}
             <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
               Полусферы: <strong style="color: var(--text);">Восток {{.Result.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Result.Chart.Hemispheres.West}}</strong> ·
@@ -282,7 +291,7 @@
           <tbody>
             {{range .Result.Chart.Positions}}
               <tr>
-                <td>{{.Symbol}} {{.Name}}</td>
+                <td>{{.Symbol}} {{.Name}}{{if .Retrograde}} <span style="color: var(--danger); font-weight: 700;" title="Ретроградная">℞</span>{{end}}</td>
                 <td>{{.SignSymbol}} {{.SignName}}</td>
                 <td>{{printf "%.2f" .DegreeInSign}}°</td>
                 <td>{{if gt .House 0}}{{.House}}{{else}}—{{end}}</td>
@@ -358,8 +367,16 @@
       {{if or .Result.Chart.Patterns .Result.Chart.Stars .Result.Chart.Hemispheres}}
         <div class="card">
           <div class="card-head">
-            <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+            <h3>Структура карты: фигуры, звёзды, традиция</h3>
           </div>
+          {{if .Result.Chart.Traditional}}
+            <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); line-height: 1.5;">
+              Секта: <strong style="color: var(--text);">{{.Result.Chart.Traditional.Sect}}</strong> ·
+              Луна: <strong style="color: var(--text);">{{.Result.Chart.Traditional.MoonPhase}}</strong> ({{printf "%.0f" .Result.Chart.Traditional.MoonIllumPct}}%, {{.Result.Chart.Traditional.LunarDay}}-й день) ·
+              Фортуна: <strong style="color: var(--text);">{{printf "%.1f" .Result.Chart.Traditional.FortuneDegree}}° {{.Result.Chart.Traditional.FortuneSign}}</strong> ·
+              Профекция ({{.Result.Chart.Traditional.ProfectionAge}} лет): <strong style="color: var(--text);">{{.Result.Chart.Traditional.ProfectionHouse}}-й дом ({{.Result.Chart.Traditional.ProfectionLord}})</strong>
+            </p>
+          {{end}}
           {{if .Result.Chart.Hemispheres}}
             <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
               Полусферы: <strong style="color: var(--text);">Восток {{.Result.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Result.Chart.Hemispheres.West}}</strong> ·

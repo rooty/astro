@@ -658,7 +658,10 @@
             <h2>Дата: {{.DateFormatted}}</h2>
             <span style="color: var(--muted); font-size: 0.88rem;">{{.Chart.Summary}}</span>
           </div>
-          <span class="badge">{{.Chart.AlgorithmName}}</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <a class="export-link" href="/export/md?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}">Скачать MD (для AI)</a>
+            <span class="badge">{{.Chart.AlgorithmName}}</span>
+          </div>
         </div>
 
         {{if or $.Form.ShowWheel $.Form.ShowBalance}}
@@ -724,7 +727,7 @@
                   <tbody>
                     {{range .Chart.Positions}}
                       <tr>
-                        <td>{{.Symbol}} {{.Name}}</td>
+                        <td>{{.Symbol}} {{.Name}}{{if .Retrograde}} <span style="color: var(--danger); font-weight: 700;" title="Ретроградная">℞</span>{{end}}</td>
                         <td>{{.SignSymbol}} {{.SignName}}</td>
                         <td>{{printf "%.2f" .DegreeInSign}}°</td>
                         <td>{{if gt .House 0}}{{.House}}{{else}}—{{end}}</td>
@@ -803,8 +806,16 @@
               {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
                 <div class="card">
                   <div class="card-head">
-                    <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+                    <h3>Структура карты: фигуры, звёзды, традиция</h3>
                   </div>
+                  {{if .Chart.Traditional}}
+                    <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); line-height: 1.5;">
+                      Секта: <strong style="color: var(--text);">{{.Chart.Traditional.Sect}}</strong> ·
+                      Луна: <strong style="color: var(--text);">{{.Chart.Traditional.MoonPhase}}</strong> ({{printf "%.0f" .Chart.Traditional.MoonIllumPct}}%, {{.Chart.Traditional.LunarDay}}-й день) ·
+                      Фортуна: <strong style="color: var(--text);">{{printf "%.1f" .Chart.Traditional.FortuneDegree}}° {{.Chart.Traditional.FortuneSign}}</strong> ·
+                      Профекция ({{.Chart.Traditional.ProfectionAge}} лет): <strong style="color: var(--text);">{{.Chart.Traditional.ProfectionHouse}}-й дом ({{.Chart.Traditional.ProfectionLord}})</strong>
+                    </p>
+                  {{end}}
                   {{if .Chart.Hemispheres}}
                     <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
                       Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·
@@ -870,8 +881,16 @@
               {{if or .Chart.Patterns .Chart.Stars .Chart.Hemispheres}}
                 <div class="card">
                   <div class="card-head">
-                    <h3>Структура карты: фигуры, звёзды и полусферы</h3>
+                    <h3>Структура карты: фигуры, звёзды, традиция</h3>
                   </div>
+                  {{if .Chart.Traditional}}
+                    <p style="margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); line-height: 1.5;">
+                      Секта: <strong style="color: var(--text);">{{.Chart.Traditional.Sect}}</strong> ·
+                      Луна: <strong style="color: var(--text);">{{.Chart.Traditional.MoonPhase}}</strong> ({{printf "%.0f" .Chart.Traditional.MoonIllumPct}}%, {{.Chart.Traditional.LunarDay}}-й день) ·
+                      Фортуна: <strong style="color: var(--text);">{{printf "%.1f" .Chart.Traditional.FortuneDegree}}° {{.Chart.Traditional.FortuneSign}}</strong> ·
+                      Профекция ({{.Chart.Traditional.ProfectionAge}} лет): <strong style="color: var(--text);">{{.Chart.Traditional.ProfectionHouse}}-й дом ({{.Chart.Traditional.ProfectionLord}})</strong>
+                    </p>
+                  {{end}}
                   {{if .Chart.Hemispheres}}
                     <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
                       Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·

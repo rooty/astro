@@ -188,6 +188,9 @@ func Build(res domain.ChartResult) Report {
 		} else if p.AfetikaScore <= -4 {
 			line.WriteString(fmt.Sprintf(" Статус ослабленный (%s, %d): требует нестандартного подхода и осознанной проработки.", p.Dignity, p.AfetikaScore))
 		}
+		if p.Retrograde {
+			line.WriteString(" Ретроградная (℞): энергия направлена внутрь, на переосмысление и нестандартный личный путь.")
+		}
 		bodyItems = append(bodyItems, line.String())
 	}
 	if len(bodyItems) > 0 {
@@ -301,6 +304,19 @@ func Build(res domain.ChartResult) Report {
 			"Полусферы: Восточная (личная инициатива) — %d, Западная (партнёрство и среда) — %d; Северная (внутренний мир) — %d, Южная (социальная реализация) — %d.",
 			h.East, h.West, h.North, h.South,
 		))
+	}
+	if res.Traditional != nil {
+		tr := res.Traditional
+		fortuneLoc := fmt.Sprintf("%.2f° %s", tr.FortuneDegree, tr.FortuneSign)
+		if tr.FortuneHouse > 0 {
+			fortuneLoc += fmt.Sprintf(" (%d-й дом)", tr.FortuneHouse)
+		}
+		structItems = append(structItems,
+			fmt.Sprintf("Секта карты: %s (влияет на баланс дневных и ночных планет).", tr.Sect),
+			fmt.Sprintf("Фаза Луны при рождении: %s (освещённость %.1f%%, %d-й лунный день).", tr.MoonPhase, tr.MoonIllumPct, tr.LunarDay),
+			fmt.Sprintf("Жребий (Колесо) Фортуны: %s — точка естественной удачи и материальной гармонии.", fortuneLoc),
+			fmt.Sprintf("Годовая профекция (возраст %d): активирован %d-й дом (%s), владыка года — %s.", tr.ProfectionAge, tr.ProfectionHouse, tr.ProfectionSign, tr.ProfectionLord),
+		)
 	}
 	if len(structItems) > 0 {
 		sections = append(sections, Section{
