@@ -89,6 +89,8 @@ go run ./cmd/server
 | `GOOGLE_ALLOWED_EMAILS` | — | Опциональный белый список email через запятую |
 | `GEMINI_API_KEY` | — | Опциональный ключ Google Gemini для кнопки «AI-разбор» |
 | `OPENAI_API_KEY` | — | Опциональный ключ OpenAI для кнопки «AI-разбор» |
+| `TELEGRAM_BOT_TOKEN` | — | Опциональный токен Telegram-бота (запускает long-polling и `/telegram`) |
+| `TELEGRAM_CHAT_ID` | — | Опциональный Chat ID получателя по умолчанию для тестовых сообщений |
 
 ---
 
@@ -129,8 +131,10 @@ go run ./cmd/server
   }
   ```
 - `GET /share/{token}` — публичная страница расшаренного расчёта (без авторизации), а также `/share/{token}/svg` и `/share/{token}/csv`.
-- `GET /divination`, `POST /divination`, `POST /api/divination` — раздел гаданий (Таро, Руны, И-Цзин, Астрокубики) и его JSON API.
+- `GET /sky`, `GET /horoscope`, `GET /retrograde`, `GET /catalog` — публичные витрины без заполнения формы (небо сейчас, гороскоп по 12 знакам, календарь ретроградности, справочник знаков/звёзд/словаря).
+- `GET /divination`, `POST /divination`, `POST /divination/note`, `POST /api/divination` — раздел гаданий (Таро, Ленорман, МАК, Игральные, Руны/Огам, И-Цзин, Геомантия, Астрокубики), заметки дневника и JSON API.
 - `GET /calendar` и `GET /calendar/ics` — астрокалендарь на месяц, элективный подбор дат и экспорт `.ics`.
+- `GET /telegram`, `POST /telegram/test`, `GET /api/telegram/status` — статус подключения Telegram-бота (`getMe`, `Last Chat ID`) и отправка тестового сообщения.
 - `POST /api/ai/interpret` — AI-синтез расчёта (при настроенном `GEMINI_API_KEY` или `OPENAI_API_KEY`).
 - `GET /share-div/{token}` — публичная страница расшаренного гадания (плюс `/svg` и `/md`).
 
@@ -164,13 +168,14 @@ internal/
   auth/                 Google OAuth2 и HMAC-сессии
   calendar/             Месячный астрокалендарь, элективный скоринг и экспорт .ics
   config/               Загрузчик .env
-  divination/           Гадания: Таро (78), Руны (24+Вирд), И-Цзин (64), Астрокубики, SVG/MD
+  divination/           Гадания: Таро (78), Ленорман (36), МАК, Игральные (36), Руны/Огам, И-Цзин, Геомантия, Астрокубики
   domain/               Модели данных
   geo/                  Справочник и поиск городов с часовыми поясами
   interpret/            Генератор подробной текстовой расшифровки
   render/               Генерация SVG-графиков и CSV-таблиц
-  store/                Файловое хранилище профилей, базы рождения, расчётов и share-токенов
-  web/                  HTTP-обработчики и HTML-шаблоны (index.html, share.html)
+  store/                Файловое хранилище профилей, базы рождения, расчётов, гаданий и заметок
+  tgbot/                Встроенный Telegram-бот (long-polling, команды, проверка статуса и тест)
+  web/                  HTTP-обработчики и HTML-шаблоны
 deploy/systemd/         Unit-файл systemd и скрипт установки
 ```
 
