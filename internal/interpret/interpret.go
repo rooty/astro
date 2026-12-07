@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"astro-service/internal/astro"
 	"astro-service/internal/domain"
 )
 
@@ -384,11 +385,92 @@ func Build(res domain.ChartResult) Report {
 		})
 	}
 
+	if res.DestinyMatrix != nil {
+		sections = append(sections, buildDestinyMatrixSections(res.DestinyMatrix)...)
+	}
+
 	headline := fmt.Sprintf("Подробная интерпретация (%s)", res.AlgorithmName)
 	return Report{
 		Headline: headline,
 		Sections: sections,
 	}
+}
+
+func formatArcanaZone(label string, num int) string {
+	a := astro.LookupArcana(num)
+	return fmt.Sprintf("%s — %d Аркан «%s» (%s). В плюсе: %s В минусе: %s Проработка: %s",
+		label, a.Number, a.Name, a.Keywords, a.Plus, a.Minus, a.WorkOut)
+}
+
+func buildDestinyMatrixSections(m *domain.DestinyMatrixInfo) []Section {
+	var sections []Section
+
+	// 8. Core & Talents (A, B, Center, B2)
+	sections = append(sections, Section{
+		Title: "8. Матрица судьбы: Визитка, Зона комфорта и Таланты (в плюсе и минусе)",
+		Items: []string{
+			formatArcanaZone("Визитка (точка А, 0 лет)", m.A),
+			formatArcanaZone("Талант и связь с Высшим (точка Б, 20 лет)", m.B),
+			formatArcanaZone("Зона комфорта и характер (центр Д)", m.Center),
+			formatArcanaZone("Главный творческий талант (Б2)", m.B2),
+		},
+	})
+
+	// 9. Money ($) & Love (❤️) & Karmic Tail
+	moneyArc := astro.LookupArcana(m.MoneyO)
+	moneyInArc := astro.LookupArcana(m.C2)
+	loveArc := astro.LookupArcana(m.LoveN)
+	tailArc := astro.LookupArcana(m.D)
+	balArc := astro.LookupArcana(m.BalanceM)
+	sections = append(sections, Section{
+		Title: "9. Финансовый канал ($), Отношения (❤️) и Кармический хвост",
+		Items: []string{
+			fmt.Sprintf("Вход в денежный канал (Л = %d «%s»): %s", m.C2, moneyInArc.Name, moneyInArc.WorkOut),
+			fmt.Sprintf("Денежный канал (О = %d «%s»): %s", m.MoneyO, moneyArc.Name, moneyArc.Money),
+			fmt.Sprintf("Канал отношений (Н = %d «%s»): %s", m.LoveN, loveArc.Name, loveArc.Love),
+			fmt.Sprintf("Точка баланса любви и денег (М = %d «%s»): в плюсе даёт %s В минусе: %s", m.BalanceM, balArc.Name, strings.ToLower(balArc.Plus), balArc.Minus),
+			fmt.Sprintf("Кармический хвост (%d — %d — %d): главная задача — перевести %d Аркан («%s») из минуса в плюс: %s", m.D2, m.D1, m.D, m.D, tailArc.Name, tailArc.WorkOut),
+		},
+	})
+
+	// 10. 4 Purposes, Ancestral Power & Period Prognostics
+	p1 := astro.LookupArcana(m.Purpose1)
+	p2 := astro.LookupArcana(m.Purpose2)
+	p3 := astro.LookupArcana(m.Purpose3)
+	e1 := astro.LookupArcana(m.PeriodE1)
+	e2 := astro.LookupArcana(m.PeriodE2)
+	e3 := astro.LookupArcana(m.PeriodE3)
+	progItems := []string{
+		fmt.Sprintf("1-е предназначение (20–40 лет, личное): %d «%s» (Небо %d / Земля %d) — %s", m.Purpose1, p1.Name, m.Sky, m.Earth, p1.Plus),
+		fmt.Sprintf("2-е предназначение (40–60 лет, социальное): %d «%s» (Муж. род %d / Жен. род %d) — %s", m.Purpose2, p2.Name, m.MaleLine, m.FemaleLine, p2.Plus),
+		fmt.Sprintf("3-е (духовное, 60+) и 4-е (планетарное): %d «%s» и %d «%s».", m.Purpose3, p3.Name, m.Purpose4, astro.LookupArcana(m.Purpose4).Name),
+		fmt.Sprintf("Сила рода: %d · Код внутренней силы: %s.", m.AncestralPower, m.InnerPowerCode),
+		fmt.Sprintf("Тройка энергий возраста (%d лет): %d («%s») — %d (+40 лет, «%s») — %d («%s»). Фокус периода: %s",
+			m.EventAge, m.PeriodE1, e1.Name, m.PeriodE2, e2.Name, m.PeriodE3, e3.Name, e3.WorkOut),
+		fmt.Sprintf("Энергии календарного цикла на дату события: Общий год %d · Личный год %d · Месяц %d · День %d.",
+			m.CalendarYearArc, m.PersonalYearArc, m.PersonalMonthArc, m.PersonalDayArc),
+	}
+	if m.SolarWindowNotice != "" {
+		progItems = append(progItems, m.SolarWindowNotice)
+	}
+	progItems = append(progItems, m.Triggers...)
+	sections = append(sections, Section{
+		Title: "10. Предназначения, Родовая сила и Прогноз периода",
+		Items: progItems,
+	})
+
+	if len(m.CompatContexts) > 0 {
+		var cItems []string
+		for _, cc := range m.CompatContexts {
+			cItems = append(cItems, fmt.Sprintf("%s [%s]: %s", cc.Title, cc.Triplet, cc.Summary))
+		}
+		sections = append(sections, Section{
+			Title: "11. Контексты совместимости пары (Любовь / Бизнес / Дети-родители)",
+			Items: cItems,
+		})
+	}
+
+	return sections
 }
 
 func describeAspect(a domain.Aspect) string {

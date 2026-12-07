@@ -114,15 +114,16 @@ type formState struct {
 }
 
 type renderedResult struct {
-	Chart          domain.ChartResult
-	DateFormatted  string
-	DateQuery      string
-	NatalWheelSVG  template.HTML
-	BiWheelSVG     template.HTML
-	WheelSVG       template.HTML
-	BalanceSVG     template.HTML
-	AspectGridSVG  template.HTML
-	Interpretation interpret.Report
+	Chart            domain.ChartResult
+	DateFormatted    string
+	DateQuery        string
+	NatalWheelSVG    template.HTML
+	BiWheelSVG       template.HTML
+	WheelSVG         template.HTML
+	BalanceSVG       template.HTML
+	AspectGridSVG    template.HTML
+	DestinyMatrixSVG template.HTML
+	Interpretation   interpret.Report
 }
 
 type pageData struct {
@@ -332,18 +333,21 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var partnerPtr *time.Time
+	localPartnerDate := ""
 	if partnerProfileID != "" && s.store != nil {
 		if pp, ok := s.store.GetProfile(ownerEmail, partnerProfileID); ok && pp.Base.DatesRaw != "" {
 			pLoc, _ := loadLocation(pp.Base.Timezone)
 			if pInputs, pErr := parseDatesList(pp.Base.DatesRaw, pLoc, pp.Base.Lat, pp.Base.Lon); pErr == nil && len(pInputs) > 0 {
 				t := pInputs[0].Date
 				partnerPtr = &t
+				localPartnerDate = pInputs[0].LocalDate
 			}
 		}
 	}
 	if partnerPtr == nil && partnerDateStr != "" {
 		if pInp, pErr := parseSingleDate(partnerDateStr, loc, lat, lon); pErr == nil {
 			partnerPtr = &pInp.Date
+			localPartnerDate = pInp.LocalDate
 		}
 	}
 
@@ -352,6 +356,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	for _, inp := range inputs {
 		inp.EventDate = eventPtr
 		inp.PartnerDate = partnerPtr
+		inp.LocalPartnerDate = localPartnerDate
 		if timeUnknown {
 			inp.TimeUnknown = true
 		}
@@ -394,15 +399,16 @@ func toRenderedResult(res domain.ChartResult, loc *time.Location) renderedResult
 		dateFmt = fmt.Sprintf("%s (%s / %s UTC)", localTime.Format("2006-01-02 15:04"), loc.String(), utcTime.Format("15:04"))
 	}
 	return renderedResult{
-		Chart:          res,
-		DateFormatted:  dateFmt,
-		DateQuery:      url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
-		NatalWheelSVG:  template.HTML(render.RenderNatalWheelSVG(res)),
-		BiWheelSVG:     template.HTML(render.RenderBiWheelSVG(res)),
-		WheelSVG:       template.HTML(render.RenderWheelSVG(res)),
-		BalanceSVG:     template.HTML(render.RenderBalanceSVG(res)),
-		AspectGridSVG:  template.HTML(render.RenderAspectGridSVG(res)),
-		Interpretation: interpret.Build(res),
+		Chart:            res,
+		DateFormatted:    dateFmt,
+		DateQuery:        url.QueryEscape(utcTime.Format("2006-01-02 15:04")),
+		NatalWheelSVG:    template.HTML(render.RenderNatalWheelSVG(res)),
+		BiWheelSVG:       template.HTML(render.RenderBiWheelSVG(res)),
+		WheelSVG:         template.HTML(render.RenderWheelSVG(res)),
+		BalanceSVG:       template.HTML(render.RenderBalanceSVG(res)),
+		AspectGridSVG:    template.HTML(render.RenderAspectGridSVG(res)),
+		DestinyMatrixSVG: template.HTML(render.RenderDestinyMatrixSVG(res)),
+		Interpretation:   interpret.Build(res),
 	}
 }
 
@@ -536,6 +542,7 @@ type guidePageData struct {
 	SampleBalanceSVG    template.HTML
 	SampleBiWheelSVG    template.HTML
 	SampleAspectGridSVG template.HTML
+	SampleMatrixSVG     template.HTML
 }
 
 func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
@@ -555,6 +562,12 @@ func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
 		Latitude:  55.7558,
 		Longitude: 37.6173,
 	})
+	matAlg, _ := s.registry.Get("destiny_matrix")
+	matRes, _ := matAlg.Calculate(domain.BirthInput{
+		Date:      time.Date(1992, 7, 14, 12, 0, 0, 0, time.UTC),
+		LocalDate: "1992-07-14",
+		EventDate: &evDate,
+	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.tmpl.ExecuteTemplate(w, "guide.html", guidePageData{
 		Version:             version.Version,
@@ -563,6 +576,7 @@ func (s *Server) handleGuide(w http.ResponseWriter, r *http.Request) {
 		SampleBalanceSVG:    template.HTML(render.RenderBalanceSVG(sampleRes)),
 		SampleBiWheelSVG:    template.HTML(render.RenderBiWheelSVG(transitRes)),
 		SampleAspectGridSVG: template.HTML(render.RenderAspectGridSVG(sampleRes)),
+		SampleMatrixSVG:     template.HTML(render.RenderDestinyMatrixSVG(matRes)),
 	})
 }
 
@@ -705,6 +719,11 @@ func writeSVG(w http.ResponseWriter, kind string, res domain.ChartResult) {
 		svg = render.RenderBalanceSVG(res)
 	case "aspect_grid":
 		svg = render.RenderAspectGridSVG(res)
+	case "destiny_matrix":
+		svg = render.RenderDestinyMatrixSVG(res)
+		if svg == "" {
+			svg = render.RenderWheelSVG(res)
+		}
 	case "biwheel":
 		svg = render.RenderBiWheelSVG(res)
 		if svg == "" {
@@ -801,9 +820,11 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var partnerPtr *time.Time
+	localPartner := ""
 	if strings.TrimSpace(req.PartnerDate) != "" {
 		if pInp, pErr := parseSingleDate(req.PartnerDate, loc, req.Latitude, req.Longitude); pErr == nil {
 			partnerPtr = &pInp.Date
+			localPartner = pInp.LocalDate
 		}
 	}
 
@@ -816,6 +837,7 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 		}
 		inp.EventDate = eventPtr
 		inp.PartnerDate = partnerPtr
+		inp.LocalPartnerDate = localPartner
 		if req.TimeUnknown {
 			inp.TimeUnknown = true
 		}
@@ -859,6 +881,7 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 	if pRaw := strings.TrimSpace(q.Get("partner_date")); pRaw != "" {
 		if pInp, pErr := parseSingleDate(pRaw, time.UTC, lat, lon); pErr == nil {
 			inp.PartnerDate = &pInp.Date
+			inp.LocalPartnerDate = pInp.LocalDate
 		}
 	}
 	if q.Get("time_unknown") == "1" {
@@ -919,6 +942,7 @@ func parseSingleDate(raw string, loc *time.Location, lat, lon float64) (domain.B
 		if t, err := time.Parse(layout, raw); err == nil {
 			return domain.BirthInput{
 				Date:      t.UTC(),
+				LocalDate: t.Format("2006-01-02"),
 				HasTime:   true,
 				Latitude:  lat,
 				Longitude: lon,
@@ -928,6 +952,7 @@ func parseSingleDate(raw string, loc *time.Location, lat, lon float64) (domain.B
 	if t, err := time.ParseInLocation("2006-01-02 15:04", raw, loc); err == nil {
 		return domain.BirthInput{
 			Date:      t.UTC(),
+			LocalDate: t.Format("2006-01-02"),
 			HasTime:   true,
 			Latitude:  lat,
 			Longitude: lon,
@@ -936,6 +961,7 @@ func parseSingleDate(raw string, loc *time.Location, lat, lon float64) (domain.B
 	if t, err := time.ParseInLocation("2006-01-02", raw, loc); err == nil {
 		return domain.BirthInput{
 			Date:      t.Add(12 * time.Hour).UTC(),
+			LocalDate: t.Format("2006-01-02"),
 			HasTime:   false,
 			Latitude:  lat,
 			Longitude: lon,

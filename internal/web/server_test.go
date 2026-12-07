@@ -82,6 +82,13 @@ func TestWebRoutes(t *testing.T) {
 		t.Fatalf("unexpected biwheel SVG export: %d", recBi.Code)
 	}
 
+	reqMat := httptest.NewRequest(http.MethodGet, "/export/svg?date=1992-07-14&algo=destiny_matrix&kind=destiny_matrix", nil)
+	recMat := httptest.NewRecorder()
+	handler.ServeHTTP(recMat, reqMat)
+	if recMat.Code != http.StatusOK || !strings.Contains(recMat.Body.String(), "matrix-svg") {
+		t.Fatalf("unexpected destiny_matrix SVG export: %d", recMat.Code)
+	}
+
 	// 3. Export CSV
 	reqCSV := httptest.NewRequest(http.MethodGet, "/export/csv?date=1992-07-14&algo=tropical_equal&kind=positions", nil)
 	recCSV := httptest.NewRecorder()
@@ -120,7 +127,8 @@ func TestWebRoutes(t *testing.T) {
 	recGuide := httptest.NewRecorder()
 	handler.ServeHTTP(recGuide, reqGuide)
 	if recGuide.Code != http.StatusOK || !strings.Contains(recGuide.Body.String(), "tropical_placidus") ||
-		!strings.Contains(recGuide.Body.String(), "biwheel-svg") || !strings.Contains(recGuide.Body.String(), "aspect-grid-svg") {
+		!strings.Contains(recGuide.Body.String(), "biwheel-svg") || !strings.Contains(recGuide.Body.String(), "aspect-grid-svg") ||
+		!strings.Contains(recGuide.Body.String(), "matrix-svg") {
 		t.Fatalf("unexpected /guide response: %d", recGuide.Code)
 	}
 

@@ -147,6 +147,29 @@ func RenderMarkdown(res domain.ChartResult) string {
 			b.WriteString(fmt.Sprintf("| %s %s | %d.%d | %d.%d |\n", pg.Symbol, pg.Body, pg.Gate, pg.Line, dg.Gate, dg.Line))
 		}
 	}
+	if m := res.DestinyMatrix; m != nil {
+		b.WriteString("\n## Матрица судьбы (22 Аркана)\n\n")
+		b.WriteString(fmt.Sprintf("- **Личный квадрат (А/Б/В/Г) и Центр (Д):** %d / %d / %d / %d · Зона комфорта: **%d**\n", m.A, m.B, m.C, m.D, m.Center))
+		b.WriteString(fmt.Sprintf("- **Родовой квадрат (Е/Ж/И/З):** %d / %d / %d / %d · **Сила рода:** %d · **Код внутренней силы:** %s\n", m.E, m.F, m.G, m.H, m.AncestralPower, m.InnerPowerCode))
+		b.WriteString(fmt.Sprintf("- **Канал отношений (❤️):** %d — %d — %d · **Денежный канал ($):** %d — %d — %d\n", m.D2, m.LoveN, m.BalanceM, m.C2, m.MoneyO, m.BalanceM))
+		b.WriteString(fmt.Sprintf("- **Кармический хвост:** %d — %d — %d\n", m.D2, m.D1, m.D))
+		b.WriteString(fmt.Sprintf("- **Предназначения:** Личное (20–40) **%d** (Небо %d / Земля %d) · Социальное (40–60) **%d** (М %d / Ж %d) · Духовное (60+) **%d** · Планетарное **%d**\n",
+			m.Purpose1, m.Sky, m.Earth, m.Purpose2, m.MaleLine, m.FemaleLine, m.Purpose3, m.Purpose4))
+		b.WriteString(fmt.Sprintf("- **Прогноз на возраст %d лет:** тройка периода **%d — %d (+40л) — %d** · Личный год/мес/день: **%d / %d / %d**\n\n",
+			m.EventAge, m.PeriodE1, m.PeriodE2, m.PeriodE3, m.PersonalYearArc, m.PersonalMonthArc, m.PersonalDayArc))
+		b.WriteString("### Карта здоровья (7 чакр)\n\n")
+		b.WriteString("| Чакра | Физика | Энергия | Эмоции | Сфера |\n|---|---:|---:|---:|---|\n")
+		for _, ch := range m.Chakras {
+			b.WriteString(fmt.Sprintf("| %d. %s | %d | %d | %d | %s |\n", ch.Number, ch.Name, ch.Physics, ch.Energy, ch.Emotions, ch.Theme))
+		}
+		b.WriteString(fmt.Sprintf("| **Итого** | **%d** | **%d** | **%d** | |\n", m.TotalPhysics, m.TotalEnergy, m.TotalEmotions))
+		if len(m.CompatContexts) > 0 {
+			b.WriteString("\n### Контексты совместимости\n\n")
+			for _, cc := range m.CompatContexts {
+				b.WriteString(fmt.Sprintf("- **%s (%s):** %s\n", cc.Title, cc.Triplet, cc.Summary))
+			}
+		}
+	}
 
 	return b.String()
 }

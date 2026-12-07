@@ -694,6 +694,15 @@
                   {{.BiWheelSVG}}
                 </div>
               {{end}}
+              {{if .DestinyMatrixSVG}}
+                <div class="card">
+                  <div class="card-head">
+                    <h3>Матрица судьбы (22 Аркана){{if .Chart.DestinyMatrix}}{{if .Chart.DestinyMatrix.IsCompatibility}} — Совместимость{{end}}{{end}}</h3>
+                    <a class="export-link" href="/export/svg?date={{.DateQuery}}&event_date={{$.Form.EventDate}}&partner_date={{$.Form.PartnerDate}}&algo={{.Chart.AlgorithmID}}&lat={{$.Form.Lat}}&lon={{$.Form.Lon}}&kind=destiny_matrix">Скачать SVG</a>
+                  </div>
+                  {{.DestinyMatrixSVG}}
+                </div>
+              {{end}}
             {{end}}
             {{if and $.Form.ShowBalance (not .NatalWheelSVG)}}
               <div class="card">
@@ -723,6 +732,84 @@
               <div style="max-width: 620px;">{{.BalanceSVG}}</div>
             </div>
           {{end}}
+        {{end}}
+
+        {{if .Chart.DestinyMatrix}}
+          <div class="tables-grid" style="margin-bottom: 20px;">
+            <div class="card">
+              <div class="card-head">
+                <h3>Предназначения, Род и Прогноз на дату события</h3>
+                <span class="badge">Возраст: {{.Chart.DestinyMatrix.EventAge}} л</span>
+              </div>
+              <p style="margin: 0 0 10px; font-size: 0.9rem; line-height: 1.5;">
+                <strong>Личный квадрат (0/20/40/60):</strong> {{.Chart.DestinyMatrix.A}} / {{.Chart.DestinyMatrix.B}} / {{.Chart.DestinyMatrix.C}} / {{.Chart.DestinyMatrix.D}} ·
+                <strong>Зона комфорта:</strong> <span class="badge">{{.Chart.DestinyMatrix.Center}}</span><br/>
+                <strong>Родовой квадрат:</strong> {{.Chart.DestinyMatrix.E}} / {{.Chart.DestinyMatrix.F}} / {{.Chart.DestinyMatrix.G}} / {{.Chart.DestinyMatrix.H}} ·
+                <strong>Сила рода:</strong> {{.Chart.DestinyMatrix.AncestralPower}} · <strong>Код внутренней силы:</strong> {{.Chart.DestinyMatrix.InnerPowerCode}}<br/>
+                <strong>Канал отношений (❤️):</strong> {{.Chart.DestinyMatrix.D2}} — {{.Chart.DestinyMatrix.LoveN}} — {{.Chart.DestinyMatrix.BalanceM}} ·
+                <strong>Денежный канал ($):</strong> {{.Chart.DestinyMatrix.C2}} — {{.Chart.DestinyMatrix.MoneyO}} — {{.Chart.DestinyMatrix.BalanceM}} ·
+                <strong>Кармический хвост:</strong> {{.Chart.DestinyMatrix.D2}} — {{.Chart.DestinyMatrix.D1}} — {{.Chart.DestinyMatrix.D}}
+              </p>
+              <div style="background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; font-size: 0.88rem;">
+                <div><strong>4 Предназначения:</strong> Личное (20–40) <strong>{{.Chart.DestinyMatrix.Purpose1}}</strong> (Небо {{.Chart.DestinyMatrix.Sky}} / Земля {{.Chart.DestinyMatrix.Earth}}) · Социальное (40–60) <strong>{{.Chart.DestinyMatrix.Purpose2}}</strong> (М {{.Chart.DestinyMatrix.MaleLine}} / Ж {{.Chart.DestinyMatrix.FemaleLine}}) · Духовное (60+) <strong>{{.Chart.DestinyMatrix.Purpose3}}</strong> · Планетарное <strong>{{.Chart.DestinyMatrix.Purpose4}}</strong></div>
+                <div style="margin-top: 6px;"><strong>Тройка энергий периода ({{.Chart.DestinyMatrix.EventAge}} л):</strong> <span class="badge">{{.Chart.DestinyMatrix.PeriodE1}} — {{.Chart.DestinyMatrix.PeriodE2}} (+40л) — {{.Chart.DestinyMatrix.PeriodE3}}</span></div>
+                <div style="margin-top: 4px; color: var(--muted);">Календарные энергии: Общий год {{.Chart.DestinyMatrix.CalendarYearArc}} · Личный год <strong style="color: var(--text);">{{.Chart.DestinyMatrix.PersonalYearArc}}</strong> · Месяц <strong style="color: var(--text);">{{.Chart.DestinyMatrix.PersonalMonthArc}}</strong> · День <strong style="color: var(--text);">{{.Chart.DestinyMatrix.PersonalDayArc}}</strong></div>
+                {{if .Chart.DestinyMatrix.SolarWindowNotice}}
+                  <div style="margin-top: 6px; color: var(--accent);">{{.Chart.DestinyMatrix.SolarWindowNotice}}</div>
+                {{end}}
+                {{range .Chart.DestinyMatrix.Triggers}}
+                  <div style="margin-top: 4px; color: var(--muted);">• {{.}}</div>
+                {{end}}
+              </div>
+              {{if .Chart.DestinyMatrix.CompatContexts}}
+                <div style="display: grid; gap: 8px;">
+                  {{range .Chart.DestinyMatrix.CompatContexts}}
+                    <div style="background: var(--surface-2); border-radius: 8px; padding: 8px 12px; font-size: 0.86rem;">
+                      <strong>{{.Title}}</strong> <span class="badge" style="font-size: 0.74rem;">{{.Triplet}}</span>
+                      <div style="margin-top: 4px; color: var(--muted);">{{.Summary}}</div>
+                    </div>
+                  {{end}}
+                </div>
+              {{end}}
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Карта здоровья (7 чакр)</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Чакра</th>
+                      <th>Физика</th>
+                      <th>Энергия</th>
+                      <th>Эмоции</th>
+                      <th>Сфера и органы</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{range .Chart.DestinyMatrix.Chakras}}
+                      <tr>
+                        <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{.Color}};margin-right:6px;"></span><strong>{{.Number}}. {{.Name}}</strong></td>
+                        <td><strong>{{.Physics}}</strong></td>
+                        <td><strong>{{.Energy}}</strong></td>
+                        <td><strong>{{.Emotions}}</strong></td>
+                        <td style="white-space: normal; font-size: 0.82rem; color: var(--muted);">{{.Theme}} — {{.Organs}}</td>
+                      </tr>
+                    {{end}}
+                    <tr style="background: var(--surface-2); font-weight: 700;">
+                      <td>Итого</td>
+                      <td>{{.Chart.DestinyMatrix.TotalPhysics}}</td>
+                      <td>{{.Chart.DestinyMatrix.TotalEnergy}}</td>
+                      <td>{{.Chart.DestinyMatrix.TotalEmotions}}</td>
+                      <td style="color: var(--muted); font-weight: 400; font-size: 0.82rem;">Суммы столбцов (редукция ≤ 22)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         {{end}}
 
         {{if or $.Form.ShowPositions $.Form.ShowAspects $.Form.ShowDispositors $.Form.ShowStructure}}

@@ -308,6 +308,24 @@ func NewRegistry() *Registry {
 			summary: "Дизайн Человека: 64 ворота И-Цзин, Личность и Дизайн (−88° солнечной дуги).",
 			opts:    calcOptions{HouseMode: houseEqual, IncludeHumanDesign: true, OrbScale: 1.0},
 		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "destiny_matrix",
+				Name:        "Матрица судьбы (22 Аркана + Карта здоровья + Прогноз по годам)",
+				Description: "Метод Н. Ладини: октаграмма 22 Старших Арканов, Карта здоровья (7 чакр), 4 Предназначения, тройка энергий возраста на дату события и разбор в плюсе/минусе.",
+			},
+			summary: "Матрица судьбы (22 Аркана): чакры, предназначения, финансы/отношения и тройка энергий возраста.",
+			opts:    calcOptions{HouseMode: houseEqual, IncludeDestinyMatrix: true, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
+				ID:          "destiny_matrix_compat",
+				Name:        "Матрица совместимости (22 Аркана: Пара / Бизнес / Дети-родители)",
+				Description: "Совмещённая Матрица судьбы двух дат рождения с разбором в трёх контекстах: отношения пары, бизнес-партнёрство и детско-родительская связь.",
+			},
+			summary: "Матрица совместимости (22 Аркана) по двум датам рождения.",
+			opts:    calcOptions{Predictive: predSynastry, HouseMode: houseEqual, IncludeDestinyMatrix: true, MatrixCompat: true, OrbScale: 0.75},
+		},
 	}
 
 	for _, alg := range builtins {
@@ -390,18 +408,20 @@ var avestanExtraAspects = []aspectSpec{
 }
 
 type calcOptions struct {
-	ShiftFn            func(jd float64) float64
-	Heliocentric       bool
-	SolarHouses        bool
-	HouseMode          houseMode
-	Predictive         predictiveMode
-	Harmonic           float64
-	OrbScale           float64
-	IncludeFictitious  bool
-	IncludeAsteroids   bool
-	IncludeVedic       bool
-	IncludeHumanDesign bool
-	AvestanAspects     bool
+	ShiftFn              func(jd float64) float64
+	Heliocentric         bool
+	SolarHouses          bool
+	HouseMode            houseMode
+	Predictive           predictiveMode
+	Harmonic             float64
+	OrbScale             float64
+	IncludeFictitious    bool
+	IncludeAsteroids     bool
+	IncludeVedic         bool
+	IncludeHumanDesign   bool
+	IncludeDestinyMatrix bool
+	MatrixCompat         bool
+	AvestanAspects       bool
 }
 
 type configurableAlgorithm struct {
@@ -749,6 +769,20 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	if opts.IncludeHumanDesign {
 		hd = ComputeHumanDesign(input.Date.UTC())
 	}
+	var matrix *domain.DestinyMatrixInfo
+	if opts.IncludeDestinyMatrix {
+		if opts.MatrixCompat {
+			partnerTime := eventTime
+			localPartner := ""
+			if input.PartnerDate != nil && !input.PartnerDate.IsZero() {
+				partnerTime = input.PartnerDate.UTC()
+				localPartner = input.LocalPartnerDate
+			}
+			matrix = ComputeDestinyMatrixCompat(input.Date.UTC(), input.LocalDate, partnerTime, localPartner, eventTime)
+		} else {
+			matrix = ComputeDestinyMatrix(input.Date.UTC(), input.LocalDate, eventTime)
+		}
+	}
 
 	return domain.ChartResult{
 		Input:              input,
@@ -776,6 +810,7 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 		MutualReceptions:   mutualReceptions,
 		Vedic:              vedic,
 		HumanDesign:        hd,
+		DestinyMatrix:      matrix,
 	}, nil
 }
 

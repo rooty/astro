@@ -71,4 +71,17 @@ func TestRenderers(t *testing.T) {
 	if !strings.HasPrefix(biwheel, "<svg") || !strings.Contains(biwheel, "biwheel-svg") {
 		t.Fatal("invalid bi-wheel SVG output")
 	}
+
+	matAlg, _ := reg.Get("destiny_matrix")
+	matRes, err := matAlg.Calculate(domain.BirthInput{
+		Date:      time.Date(1992, 7, 14, 12, 0, 0, 0, time.UTC),
+		LocalDate: "1992-07-14",
+	})
+	if err != nil {
+		t.Fatalf("destiny_matrix failed: %v", err)
+	}
+	matSVG := RenderDestinyMatrixSVG(matRes)
+	if !strings.HasPrefix(matSVG, "<svg") || !strings.Contains(matSVG, "matrix-svg") {
+		t.Fatal("invalid destiny matrix SVG output")
+	}
 }

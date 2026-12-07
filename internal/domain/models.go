@@ -4,14 +4,16 @@ import "time"
 
 // BirthInput represents the input parameters for astrological calculations.
 type BirthInput struct {
-	Date        time.Time  `json:"date"`
-	EventDate   *time.Time `json:"event_date,omitempty"`
-	PartnerDate *time.Time `json:"partner_date,omitempty"`
-	HasTime     bool       `json:"has_time"`
-	TimeUnknown bool       `json:"time_unknown,omitempty"`
-	Latitude    float64    `json:"latitude"`
-	Longitude   float64    `json:"longitude"`
-	Label       string     `json:"label,omitempty"`
+	Date             time.Time  `json:"date"`
+	LocalDate        string     `json:"local_date,omitempty"`
+	EventDate        *time.Time `json:"event_date,omitempty"`
+	PartnerDate      *time.Time `json:"partner_date,omitempty"`
+	LocalPartnerDate string     `json:"local_partner_date,omitempty"`
+	HasTime          bool       `json:"has_time"`
+	TimeUnknown      bool       `json:"time_unknown,omitempty"`
+	Latitude         float64    `json:"latitude"`
+	Longitude        float64    `json:"longitude"`
+	Label            string     `json:"label,omitempty"`
 }
 
 // Element represents one of the four classical elements.
@@ -114,6 +116,105 @@ type HumanDesignInfo struct {
 	Cross       string            `json:"cross"`
 	Personality []HumanDesignGate `json:"personality"`
 	Design      []HumanDesignGate `json:"design"`
+}
+
+// MatrixChakraRow represents one row in the 7-chakra Health Card table.
+type MatrixChakraRow struct {
+	Number   int    `json:"number"`
+	Name     string `json:"name"`
+	Theme    string `json:"theme"`
+	Organs   string `json:"organs"`
+	Color    string `json:"color"`
+	Physics  int    `json:"physics"`
+	Energy   int    `json:"energy"`
+	Emotions int    `json:"emotions"`
+}
+
+// MatrixYearNode represents one point on the 0..80 year octagon perimeter.
+type MatrixYearNode struct {
+	Index    int     `json:"index"`
+	AgeStart float64 `json:"age_start"`
+	Label    string  `json:"label"`
+	Arcana   int     `json:"arcana"`
+}
+
+// MatrixCompatibilityContext describes one of the 3 compatibility focus areas (Love, Business, Parent-Child).
+type MatrixCompatibilityContext struct {
+	Title   string `json:"title"`
+	Triplet string `json:"triplet"`
+	Summary string `json:"summary"`
+}
+
+// DestinyMatrixInfo holds the complete 22-Arcana Matrix of Destiny calculation.
+type DestinyMatrixInfo struct {
+	IsCompatibility bool   `json:"is_compatibility,omitempty"`
+	PartnerLabel    string `json:"partner_label,omitempty"`
+
+	A      int `json:"a"`
+	B      int `json:"b"`
+	C      int `json:"c"`
+	D      int `json:"d"`
+	Center int `json:"center"`
+
+	E int `json:"e"`
+	F int `json:"f"`
+	G int `json:"g"`
+	H int `json:"h"`
+
+	A1 int `json:"a1"`
+	A2 int `json:"a2"`
+	A3 int `json:"a3"`
+	B1 int `json:"b1"`
+	B2 int `json:"b2"`
+	B3 int `json:"b3"`
+	C1 int `json:"c1"`
+	C2 int `json:"c2"`
+	D1 int `json:"d1"`
+	D2 int `json:"d2"`
+
+	E1 int `json:"e1"`
+	E2 int `json:"e2"`
+	F1 int `json:"f1"`
+	F2 int `json:"f2"`
+	G1 int `json:"g1"`
+	G2 int `json:"g2"`
+	H1 int `json:"h1"`
+	H2 int `json:"h2"`
+
+	BalanceM int `json:"balance_m"`
+	LoveN    int `json:"love_n"`
+	MoneyO   int `json:"money_o"`
+
+	AncestralPower int    `json:"ancestral_power"`
+	InnerPowerCode string `json:"inner_power_code"`
+	Sky            int    `json:"sky"`
+	Earth          int    `json:"earth"`
+	Purpose1       int    `json:"purpose_1"`
+	MaleLine       int    `json:"male_line"`
+	FemaleLine     int    `json:"female_line"`
+	Purpose2       int    `json:"purpose_2"`
+	Purpose3       int    `json:"purpose_3"`
+	Purpose4       int    `json:"purpose_4"`
+
+	Chakras       []MatrixChakraRow `json:"chakras"`
+	TotalPhysics  int               `json:"total_physics"`
+	TotalEnergy   int               `json:"total_energy"`
+	TotalEmotions int               `json:"total_emotions"`
+
+	YearNodes         []MatrixYearNode `json:"year_nodes"`
+	EventAge          int              `json:"event_age"`
+	ActiveNodeIndex   int              `json:"active_node_index"`
+	PeriodE1          int              `json:"period_e1"`
+	PeriodE2          int              `json:"period_e2"`
+	PeriodE3          int              `json:"period_e3"`
+	CalendarYearArc   int              `json:"calendar_year_arc"`
+	PersonalYearArc   int              `json:"personal_year_arc"`
+	PersonalMonthArc  int              `json:"personal_month_arc"`
+	PersonalDayArc    int              `json:"personal_day_arc"`
+	SolarWindowNotice string           `json:"solar_window_notice,omitempty"`
+	Triggers          []string         `json:"triggers,omitempty"`
+
+	CompatContexts []MatrixCompatibilityContext `json:"compat_contexts,omitempty"`
 }
 
 // Aspect describes an angular relationship between two celestial bodies.
@@ -238,6 +339,7 @@ type ChartResult struct {
 	MutualReceptions   []MutualReception   `json:"mutual_receptions,omitempty"`
 	Vedic              *VedicInfo          `json:"vedic,omitempty"`
 	HumanDesign        *HumanDesignInfo    `json:"human_design,omitempty"`
+	DestinyMatrix      *DestinyMatrixInfo  `json:"destiny_matrix,omitempty"`
 }
 
 // AlgorithmInfo describes a selectable calculation algorithm.

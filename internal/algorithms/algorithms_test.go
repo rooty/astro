@@ -20,8 +20,8 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 31 {
-		t.Fatalf("expected 31 algorithms, got %d", len(list))
+	if len(list) != 33 {
+		t.Fatalf("expected 33 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
@@ -335,5 +335,55 @@ func TestMutualReceptionsVedicAndHumanDesign(t *testing.T) {
 	arc := astro.NormalizeDeg(bSun - dSun)
 	if math.Abs(arc-88.0) > 0.05 {
 		t.Fatalf("expected 88.0 deg solar arc for DesignTime, got %f", arc)
+	}
+}
+
+func TestDestinyMatrixExact19920714(t *testing.T) {
+	birth := time.Date(1992, 7, 14, 9, 30, 0, 0, time.UTC)
+	ev := time.Date(2026, 7, 20, 12, 0, 0, 0, time.UTC) // 34 yrs, 6 days after birthday (solar window!)
+	m := ComputeDestinyMatrix(birth, "1992-07-14", ev)
+
+	if m.A != 14 || m.B != 7 || m.C != 21 || m.D != 6 || m.Center != 12 {
+		t.Fatalf("personal square mismatch: A=%d B=%d C=%d D=%d Center=%d", m.A, m.B, m.C, m.D, m.Center)
+	}
+	if m.E != 21 || m.F != 10 || m.G != 9 || m.H != 20 {
+		t.Fatalf("ancestral square mismatch: E=%d F=%d G=%d H=%d", m.E, m.F, m.G, m.H)
+	}
+	if m.A1 != 22 || m.A2 != 8 || m.A3 != 20 || m.B1 != 8 || m.B2 != 19 || m.B3 != 4 {
+		t.Fatalf("left/top ray mismatch: A1..3=%d,%d,%d B1..3=%d,%d,%d", m.A1, m.A2, m.A3, m.B1, m.B2, m.B3)
+	}
+	if m.C1 != 9 || m.C2 != 6 || m.D1 != 6 || m.D2 != 18 {
+		t.Fatalf("right/bottom ray mismatch: C1=%d C2=%d D1=%d D2=%d", m.C1, m.C2, m.D1, m.D2)
+	}
+	if m.LoveN != 6 || m.BalanceM != 6 || m.MoneyO != 12 {
+		t.Fatalf("love/money diagonal mismatch: LoveN=%d BalanceM=%d MoneyO=%d", m.LoveN, m.BalanceM, m.MoneyO)
+	}
+	if m.AncestralPower != 6 || m.InnerPowerCode != "12 — 6 — 18" {
+		t.Fatalf("ancestral power mismatch: %d, %q", m.AncestralPower, m.InnerPowerCode)
+	}
+	if m.Sky != 13 || m.Earth != 8 || m.Purpose1 != 21 || m.MaleLine != 3 || m.FemaleLine != 3 || m.Purpose2 != 6 || m.Purpose3 != 9 || m.Purpose4 != 15 {
+		t.Fatalf("purposes mismatch: %+v", m)
+	}
+	if len(m.Chakras) != 7 || m.TotalPhysics != 4 || m.TotalEnergy != 11 || m.TotalEmotions != 6 {
+		t.Fatalf("chakras total mismatch: len=%d P=%d E=%d Em=%d", len(m.Chakras), m.TotalPhysics, m.TotalEnergy, m.TotalEmotions)
+	}
+	// Check 10..20 year perimeter sector (nodes 8..15): 21, 7, 4, 14, 10, 9, 17, 6
+	expectedSec := []int{21, 7, 4, 14, 10, 9, 17, 6}
+	for k, exp := range expectedSec {
+		if m.YearNodes[8+k].Arcana != exp {
+			t.Fatalf("sector 10..20 node %d expected %d, got %d", k, exp, m.YearNodes[8+k].Arcana)
+		}
+	}
+	if m.PeriodE3 != Reduce22(m.PeriodE1+m.PeriodE2) {
+		t.Fatalf("period triad mismatch: %d + %d != %d", m.PeriodE1, m.PeriodE2, m.PeriodE3)
+	}
+	if m.SolarWindowNotice == "" || len(m.Triggers) == 0 {
+		t.Fatalf("expected solar window notice and triggers (18 arcana in D2), got solar=%q triggers=%v", m.SolarWindowNotice, m.Triggers)
+	}
+
+	partner := time.Date(1994, 3, 8, 12, 0, 0, 0, time.UTC)
+	compat := ComputeDestinyMatrixCompat(birth, "1992-07-14", partner, "1994-03-08", ev)
+	if !compat.IsCompatibility || len(compat.CompatContexts) != 3 {
+		t.Fatalf("expected 3 compatibility contexts, got %+v", compat.CompatContexts)
 	}
 }
