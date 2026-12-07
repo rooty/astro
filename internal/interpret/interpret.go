@@ -318,6 +318,27 @@ func Build(res domain.ChartResult) Report {
 			fmt.Sprintf("Годовая профекция (возраст %d): активирован %d-й дом (%s), владыка года — %s.", tr.ProfectionAge, tr.ProfectionHouse, tr.ProfectionSign, tr.ProfectionLord),
 		)
 	}
+	if res.Shape != nil {
+		handleInfo := ""
+		if res.Shape.Handle != "" {
+			handleInfo = fmt.Sprintf(", планета-«ручка» — %s", res.Shape.Handle)
+		}
+		structItems = append(structItems, fmt.Sprintf("Форма карты по Джонсу: «%s» (размах %.1f°, ведущая планета — %s%s).", res.Shape.Name, res.Shape.Span, res.Shape.Leading, handleInfo))
+	}
+	if len(res.DominantPlanets) > 0 {
+		var dp []string
+		for _, p := range res.DominantPlanets {
+			dp = append(dp, fmt.Sprintf("%s %s (%.1f)", p.Symbol, p.Name, p.Score))
+		}
+		structItems = append(structItems, "Доминантные планеты (Топ-3): "+strings.Join(dp, ", ")+".")
+	}
+	if len(res.DominantSigns) > 0 {
+		var ds []string
+		for _, s := range res.DominantSigns {
+			ds = append(ds, fmt.Sprintf("%s %s (%d%%)", s.Symbol, s.Sign, s.Percent))
+		}
+		structItems = append(structItems, "Доминантные знаки (Топ-3): "+strings.Join(ds, ", ")+".")
+	}
 	if len(structItems) > 0 {
 		sections = append(sections, Section{
 			Title: "7. Структура карты: фигуры, звёзды и полусферы",

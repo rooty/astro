@@ -822,6 +822,12 @@
                       <strong style="color: var(--text);">Север {{.Chart.Hemispheres.North}}</strong> / <strong style="color: var(--text);">Юг {{.Chart.Hemispheres.South}}</strong>
                     </p>
                   {{end}}
+                  {{if .Chart.Shape}}
+                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
+                      Форма (Джонс): <strong style="color: var(--text);">{{.Chart.Shape.Name}}</strong> · Ведущая: <strong style="color: var(--text);">{{.Chart.Shape.Leading}}</strong>{{if .Chart.Shape.Handle}} · Ручка: <strong style="color: var(--text);">{{.Chart.Shape.Handle}}</strong>{{end}}
+                      {{if .Chart.DominantPlanets}} · Доминанты: {{range $i, $dp := .Chart.DominantPlanets}}{{if $i}}, {{end}}<strong style="color: var(--text);">{{$dp.Symbol}} {{$dp.Name}}</strong> ({{printf "%.1f" $dp.Score}}){{end}}{{end}}
+                    </p>
+                  {{end}}
                   {{if .Chart.Patterns}}
                     <div class="table-wrap" style="margin-bottom: 12px;">
                       <table>
@@ -895,6 +901,12 @@
                     <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
                       Полусферы: <strong style="color: var(--text);">Восток {{.Chart.Hemispheres.East}}</strong> / <strong style="color: var(--text);">Запад {{.Chart.Hemispheres.West}}</strong> ·
                       <strong style="color: var(--text);">Север {{.Chart.Hemispheres.North}}</strong> / <strong style="color: var(--text);">Юг {{.Chart.Hemispheres.South}}</strong>
+                    </p>
+                  {{end}}
+                  {{if .Chart.Shape}}
+                    <p style="margin: 0 0 12px; font-size: 0.9rem; color: var(--muted);">
+                      Форма (Джонс): <strong style="color: var(--text);">{{.Chart.Shape.Name}}</strong> · Ведущая: <strong style="color: var(--text);">{{.Chart.Shape.Leading}}</strong>{{if .Chart.Shape.Handle}} · Ручка: <strong style="color: var(--text);">{{.Chart.Shape.Handle}}</strong>{{end}}
+                      {{if .Chart.DominantPlanets}} · Доминанты: {{range $i, $dp := .Chart.DominantPlanets}}{{if $i}}, {{end}}<strong style="color: var(--text);">{{$dp.Symbol}} {{$dp.Name}}</strong> ({{printf "%.1f" $dp.Score}}){{end}}{{end}}
                     </p>
                   {{end}}
                   {{if .Chart.Patterns}}

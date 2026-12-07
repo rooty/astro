@@ -58,6 +58,15 @@ func NewRegistry() *Registry {
 		},
 		&configurableAlgorithm{
 			info: domain.AlgorithmInfo{
+				ID:          "tropical_koch",
+				Name:        "Тропический (Кох)",
+				Description: "Система домов Коха — популярная в русской и европейской школах временная система домов.",
+			},
+			summary: "Тропический зодиак с системой домов Коха.",
+			opts:    calcOptions{HouseMode: houseKoch, OrbScale: 1.0},
+		},
+		&configurableAlgorithm{
+			info: domain.AlgorithmInfo{
 				ID:          "tropical_wholesign",
 				Name:        "Тропический (Whole Sign / Эллинистический)",
 				Description: "Тропический зодиак с цельнознаковыми домами: знак Асцендента целиком является 1-м домом.",
@@ -311,6 +320,7 @@ const (
 	houseWholeSign
 	housePorphyry
 	housePlacidus
+	houseKoch
 	houseCosmogram
 )
 
@@ -496,6 +506,11 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 			for i := range cusps {
 				cusps[i] = transform(cusps[i])
 			}
+		case houseKoch:
+			cusps = astro.KochCusps(jd, input.Latitude, input.Longitude)
+			for i := range cusps {
+				cusps[i] = transform(cusps[i])
+			}
 		case houseWholeSign:
 			base := float64(ascSign * 30)
 			for i := 0; i < 12; i++ {
@@ -549,7 +564,7 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 				house = signIdx + 1
 			case houseWholeSign:
 				house = ((signIdx - ascSign + 12) % 12) + 1
-			case housePorphyry, housePlacidus:
+			case housePorphyry, housePlacidus, houseKoch:
 				house = astro.HouseForCusps(lon, cusps)
 			default:
 				house = (int(astro.NormalizeDeg(lon-asc)/30.0) % 12) + 1
@@ -639,26 +654,31 @@ func buildChart(input domain.BirthInput, info domain.AlgorithmInfo, summary stri
 	stars := FindStarConjunctions(jd, positions, 1.5)
 	hemispheres := ComputeHemispheres(positions)
 	traditional := ComputeTraditionalInfo(positions, asc, input.Date.UTC(), eventTime, input.TimeUnknown)
+	shape := ComputeChartShape(positions)
+	domPlanets, domSigns := ComputeDominants(positions, asc, input.TimeUnknown)
 
 	return domain.ChartResult{
-		Input:          input,
-		AlgorithmID:    info.ID,
-		AlgorithmName:  info.Name,
-		Summary:        summary,
-		Ascendant:      math.Round(asc*100) / 100,
-		TimeUnknown:    input.TimeUnknown,
-		HouseCusps:     houseCusps,
-		Positions:      positions,
-		Aspects:        aspects,
-		NatalPositions: natalPositions,
-		NatalAspects:   natalAspects,
-		Elements:       elements,
-		Modalities:     modalities,
-		Dispositors:    dispositors,
-		Patterns:       patterns,
-		Stars:          stars,
-		Hemispheres:    hemispheres,
-		Traditional:    traditional,
+		Input:           input,
+		AlgorithmID:     info.ID,
+		AlgorithmName:   info.Name,
+		Summary:         summary,
+		Ascendant:       math.Round(asc*100) / 100,
+		TimeUnknown:     input.TimeUnknown,
+		HouseCusps:      houseCusps,
+		Positions:       positions,
+		Aspects:         aspects,
+		NatalPositions:  natalPositions,
+		NatalAspects:    natalAspects,
+		Elements:        elements,
+		Modalities:      modalities,
+		Dispositors:     dispositors,
+		Patterns:        patterns,
+		Stars:           stars,
+		Hemispheres:     hemispheres,
+		Traditional:     traditional,
+		Shape:           shape,
+		DominantPlanets: domPlanets,
+		DominantSigns:   domSigns,
 	}, nil
 }
 

@@ -210,6 +210,50 @@ func PlacidusCusps(jd, latDeg, lonDeg float64) [12]float64 {
 	return cusps
 }
 
+// KochCusps returns the 12 house cusps (index 0 = House 1 / ASC) using the Koch birthplace system.
+// Falls back to Porphyry above polar circle (|lat| >= 66 deg).
+func KochCusps(jd, latDeg, lonDeg float64) [12]float64 {
+	asc := Ascendant(jd, latDeg, lonDeg)
+	mc := MC(jd, lonDeg)
+	if math.Abs(latDeg) >= 66.0 {
+		return PorphyryCusps(asc, mc)
+	}
+
+	t := (jd - 2451545.0) / 36525.0
+	gmst := 280.46061837 + 360.98564736629*(jd-2451545.0) + 0.000387933*t*t - (t*t*t)/38710000.0
+	ramcDeg := NormalizeDeg(gmst + lonDeg)
+	eps := (23.439291 - 0.0130042*t) * deg2rad
+	lat := latDeg * deg2rad
+
+	// Declination of MC and its ascensional difference
+	sinDeclMC := math.Sin(eps) * math.Sin(mc*deg2rad)
+	tanDeclMC := sinDeclMC / math.Sqrt(math.Max(1e-9, 1.0-sinDeclMC*sinDeclMC))
+	adMC := math.Asin(math.Max(-0.999, math.Min(0.999, math.Tan(lat)*tanDeclMC))) * rad2deg
+
+	// Helper: ecliptic point rising for a given RAMC angle
+	risingAtRAMC := func(rDeg float64) float64 {
+		r := NormalizeDeg(rDeg) * deg2rad
+		y := math.Cos(r)
+		x := -(math.Sin(eps)*math.Tan(lat) + math.Cos(eps)*math.Sin(r))
+		return NormalizeDeg(math.Atan2(y, x) * rad2deg)
+	}
+
+	var cusps [12]float64
+	cusps[0] = asc
+	cusps[9] = mc
+	cusps[10] = risingAtRAMC(ramcDeg - 60.0 - 2.0*adMC/3.0)
+	cusps[11] = risingAtRAMC(ramcDeg - 30.0 - adMC/3.0)
+	cusps[1] = risingAtRAMC(ramcDeg + 30.0 + adMC/3.0)
+	cusps[2] = risingAtRAMC(ramcDeg + 60.0 + 2.0*adMC/3.0)
+	cusps[3] = NormalizeDeg(mc + 180.0)
+	cusps[4] = NormalizeDeg(cusps[10] + 180.0)
+	cusps[5] = NormalizeDeg(cusps[11] + 180.0)
+	cusps[6] = NormalizeDeg(asc + 180.0)
+	cusps[7] = NormalizeDeg(cusps[1] + 180.0)
+	cusps[8] = NormalizeDeg(cusps[2] + 180.0)
+	return cusps
+}
+
 // HouseForCusps returns the 1-based house number (1..12) for a longitude given 12 cusps.
 func HouseForCusps(lon float64, cusps [12]float64) int {
 	lon = NormalizeDeg(lon)

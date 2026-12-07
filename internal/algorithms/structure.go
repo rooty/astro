@@ -394,3 +394,246 @@ func ComputeTraditionalInfo(positions []domain.PlanetPosition, asc float64, birt
 		ProfectionLord:  lordName,
 	}
 }
+
+// ComputeChartShape classifies the Jones chart shape (Bundle, Bowl, Bucket, Locomotive, Seesaw, Splash, Splay).
+func ComputeChartShape(positions []domain.PlanetPosition) *domain.ChartShapeInfo {
+	var planets []domain.PlanetPosition
+	for _, p := range positions {
+		if p.ID != "lilith" && p.ID != "selena" && p.ID != "north_node" {
+			planets = append(planets, p)
+		}
+	}
+	n := len(planets)
+	if n < 3 {
+		return nil
+	}
+
+	sort.Slice(planets, func(i, j int) bool {
+		return planets[i].Longitude < planets[j].Longitude
+	})
+
+	bigGap := -1.0
+	leading := planets[0].Name
+	largeGapCount := 0
+	for i := 0; i < n; i++ {
+		next := (i + 1) % n
+		gap := astro.NormalizeDeg(planets[next].Longitude - planets[i].Longitude)
+		if gap >= 60.0 {
+			largeGapCount++
+		}
+		if gap > bigGap {
+			bigGap = gap
+			leading = planets[next].Name
+		}
+	}
+	span := 360.0 - bigGap
+
+	spanWithout := func(skipIdx int) (float64, bool) {
+		var rest []float64
+		for i, p := range planets {
+			if i != skipIdx {
+				rest = append(rest, p.Longitude)
+			}
+		}
+		m := len(rest)
+		maxG := 0.0
+		for i := 0; i < m; i++ {
+			g := astro.NormalizeDeg(rest[(i+1)%m] - rest[i])
+			if g > maxG {
+				maxG = g
+			}
+		}
+		isolated := true
+		for i, p := range planets {
+			if i != skipIdx && angleSep(planets[skipIdx].Longitude, p.Longitude) < 60.0 {
+				isolated = false
+				break
+			}
+		}
+		return 360.0 - maxG, isolated
+	}
+
+	code := "splay"
+	name := "Веер (Свободная)"
+	handle := ""
+
+	if span <= 120.0 {
+		code = "bundle"
+		name = "Сгусток (Пучок)"
+	} else if span <= 180.0 {
+		code = "bowl"
+		name = "Чаша"
+	} else {
+		for i, p := range planets {
+			sp, iso := spanWithout(i)
+			if sp <= 180.0 && iso {
+				code = "bucket"
+				name = "Ведро (Корзина)"
+				handle = p.Name
+				break
+			}
+		}
+		if code == "splay" {
+			if span <= 240.0 {
+				code = "locomotive"
+				name = "Локомотив"
+			} else if largeGapCount >= 2 {
+				code = "seesaw"
+				name = "Качели"
+			} else if bigGap < 60.0 {
+				code = "splash"
+				name = "Брызги"
+			}
+		}
+	}
+
+	return &domain.ChartShapeInfo{
+		Code:    code,
+		Name:    name,
+		Leading: leading,
+		Handle:  handle,
+		Span:    math.Round(span*10) / 10,
+	}
+}
+
+// ComputeDominants returns the top 3 dominant planets and top 3 weighted zodiac signs.
+func ComputeDominants(positions []domain.PlanetPosition, ascDeg float64, timeUnknown bool) ([]domain.DominantPlanet, []domain.DominantSign) {
+	score := make(map[string]float64, 10)
+	reasons := make(map[string][]string, 10)
+	meta := make(map[string]domain.PlanetPosition, 10)
+
+	var mainPlanets []domain.PlanetPosition
+	for _, p := range positions {
+		if p.ID != "lilith" && p.ID != "selena" && p.ID != "north_node" {
+			score[p.ID] = 0
+			meta[p.ID] = p
+			mainPlanets = append(mainPlanets, p)
+		}
+	}
+
+	addReason := func(id string, pts float64, reason string) {
+		if _, ok := score[id]; !ok {
+			return
+		}
+		score[id] += pts
+		for _, r := range reasons[id] {
+			if r == reason {
+				return
+			}
+		}
+		reasons[id] = append(reasons[id], reason)
+	}
+
+	if !timeUnknown {
+		ascSignIdx := int(ascDeg/30.0) % 12
+		addReason(signRulerID[ascSignIdx], 3.0, "Управитель ASC")
+	}
+	if sun, ok := meta["sun"]; ok {
+		addReason(signRulerID[sun.SignIndex], 2.0, "Управитель Солнца")
+	}
+	if moon, ok := meta["moon"]; ok {
+		addReason(signRulerID[moon.SignIndex], 2.0, "Управитель Луны")
+	}
+
+	for _, p := range mainPlanets {
+		if p.Dignity == "Обитель" {
+			addReason(p.ID, 1.5, "Обитель")
+		} else if p.Dignity == "Экзальтация" {
+			addReason(p.ID, 1.0, "Экзальтация")
+		}
+		if p.House == 1 || p.House == 4 || p.House == 7 || p.House == 10 {
+			addReason(p.ID, 2.0, "Угловой дом")
+		}
+		aspCount := 0
+		for _, q := range mainPlanets {
+			if q.ID == p.ID {
+				continue
+			}
+			for _, spec := range majorAspects {
+				if isAspect(p.Longitude, q.Longitude, spec.Angle, spec.MaxOrb) {
+					aspCount++
+					break
+				}
+			}
+		}
+		score[p.ID] += 0.5 * float64(aspCount)
+		if aspCount >= 5 {
+			addReason(p.ID, 0, "Много аспектов")
+		}
+	}
+
+	ids := make([]string, 0, len(score))
+	for id := range score {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		if score[ids[i]] == score[ids[j]] {
+			return ids[i] < ids[j]
+		}
+		return score[ids[i]] > score[ids[j]]
+	})
+	if len(ids) > 3 {
+		ids = ids[:3]
+	}
+	domPlanets := make([]domain.DominantPlanet, 0, len(ids))
+	for _, id := range ids {
+		p := meta[id]
+		domPlanets = append(domPlanets, domain.DominantPlanet{
+			Name:    p.Name,
+			Symbol:  p.Symbol,
+			Score:   math.Round(score[id]*10) / 10,
+			Reasons: reasons[id],
+		})
+	}
+
+	// Dominant signs
+	signWeights := map[string]float64{
+		"sun": 3.0, "moon": 3.0,
+		"mercury": 2.0, "venus": 2.0, "mars": 2.0,
+		"jupiter": 1.5, "saturn": 1.5,
+		"uranus": 1.0, "neptune": 1.0, "pluto": 1.0,
+	}
+	signAcc := make(map[int]float64)
+	totalW := 0.0
+	for _, p := range mainPlanets {
+		w := signWeights[p.ID]
+		if w > 0 {
+			signAcc[p.SignIndex] += w
+			totalW += w
+		}
+	}
+	if !timeUnknown {
+		ascSignIdx := int(ascDeg/30.0) % 12
+		signAcc[ascSignIdx] += 3.0
+		totalW += 3.0
+	}
+
+	var sIdxs []int
+	for idx := range signAcc {
+		sIdxs = append(sIdxs, idx)
+	}
+	sort.Slice(sIdxs, func(i, j int) bool {
+		if signAcc[sIdxs[i]] == signAcc[sIdxs[j]] {
+			return sIdxs[i] < sIdxs[j]
+		}
+		return signAcc[sIdxs[i]] > signAcc[sIdxs[j]]
+	})
+	if len(sIdxs) > 3 {
+		sIdxs = sIdxs[:3]
+	}
+	domSigns := make([]domain.DominantSign, 0, len(sIdxs))
+	for _, idx := range sIdxs {
+		s := astro.Signs[idx]
+		pct := 0
+		if totalW > 0 {
+			pct = int(math.Round(100.0 * signAcc[idx] / totalW))
+		}
+		domSigns = append(domSigns, domain.DominantSign{
+			Sign:    s.Name,
+			Symbol:  s.Symbol,
+			Percent: pct,
+		})
+	}
+
+	return domPlanets, domSigns
+}

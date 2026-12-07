@@ -20,8 +20,8 @@ func TestJulianDayJ2000(t *testing.T) {
 func TestRegistryAndAlgorithms(t *testing.T) {
 	reg := NewRegistry()
 	list := reg.List()
-	if len(list) != 27 {
-		t.Fatalf("expected 27 algorithms, got %d", len(list))
+	if len(list) != 28 {
+		t.Fatalf("expected 28 algorithms, got %d", len(list))
 	}
 
 	ev := time.Date(2002, 7, 14, 9, 30, 0, 0, time.UTC)
@@ -151,6 +151,12 @@ func TestRegistryAndAlgorithms(t *testing.T) {
 	}
 	if len(resMap["composite"].Positions) != 10 || len(resMap["davison"].Positions) != 10 {
 		t.Fatal("expected 10 positions for composite and davison")
+	}
+	if trop.Shape == nil || len(trop.DominantPlanets) != 3 || len(trop.DominantSigns) != 3 {
+		t.Fatalf("expected Shape and top-3 dominants, got shape=%+v planets=%d signs=%d", trop.Shape, len(trop.DominantPlanets), len(trop.DominantSigns))
+	}
+	if len(resMap["tropical_koch"].HouseCusps) != 12 {
+		t.Fatal("expected 12 house cusps for tropical_koch")
 	}
 }
 

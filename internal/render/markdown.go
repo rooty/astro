@@ -81,7 +81,28 @@ func RenderMarkdown(res domain.ChartResult) string {
 
 	if res.Hemispheres != nil {
 		h := res.Hemispheres
-		b.WriteString(fmt.Sprintf("## Полусферы\n\nВосток: %d · Запад: %d · Север: %d · Юг: %d\n", h.East, h.West, h.North, h.South))
+		b.WriteString(fmt.Sprintf("## Полусферы\n\nВосток: %d · Запад: %d · Север: %d · Юг: %d\n\n", h.East, h.West, h.North, h.South))
+	}
+
+	if res.Shape != nil {
+		b.WriteString(fmt.Sprintf("## Форма карты и доминанты\n\n- **Форма (Джонс):** %s (ведущая планета: %s, размах: %.1f°)\n", res.Shape.Name, res.Shape.Leading, res.Shape.Span))
+		if res.Shape.Handle != "" {
+			b.WriteString(fmt.Sprintf("- **Планета-«ручка»:** %s\n", res.Shape.Handle))
+		}
+	}
+	if len(res.DominantPlanets) > 0 {
+		var dp []string
+		for _, p := range res.DominantPlanets {
+			dp = append(dp, fmt.Sprintf("%s %s (%.1f)", p.Symbol, p.Name, p.Score))
+		}
+		b.WriteString("- **Доминантные планеты:** " + strings.Join(dp, ", ") + "\n")
+	}
+	if len(res.DominantSigns) > 0 {
+		var ds []string
+		for _, s := range res.DominantSigns {
+			ds = append(ds, fmt.Sprintf("%s %s (%d%%)", s.Symbol, s.Sign, s.Percent))
+		}
+		b.WriteString("- **Доминантные знаки:** " + strings.Join(ds, ", ") + "\n")
 	}
 
 	return b.String()

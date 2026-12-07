@@ -115,6 +115,30 @@ type TraditionalInfo struct {
 	ProfectionLord  string  `json:"profection_lord"`
 }
 
+// ChartShapeInfo describes the Jones chart shape classification.
+type ChartShapeInfo struct {
+	Code    string  `json:"code"`
+	Name    string  `json:"name"`
+	Leading string  `json:"leading"`
+	Handle  string  `json:"handle,omitempty"`
+	Span    float64 `json:"span"`
+}
+
+// DominantPlanet describes one of the top-scoring dominant planets.
+type DominantPlanet struct {
+	Name    string   `json:"name"`
+	Symbol  string   `json:"symbol"`
+	Score   float64  `json:"score"`
+	Reasons []string `json:"reasons,omitempty"`
+}
+
+// DominantSign describes one of the top-weighted zodiac signs.
+type DominantSign struct {
+	Sign    string `json:"sign"`
+	Symbol  string `json:"symbol"`
+	Percent int    `json:"percent"`
+}
+
 // BalanceEntry holds counts and percentages for a category.
 type BalanceEntry struct {
 	Label   string  `json:"label"`
@@ -138,10 +162,13 @@ type ChartResult struct {
 	Elements       []BalanceEntry     `json:"elements"`
 	Modalities     []BalanceEntry     `json:"modalities"`
 	Dispositors    []DispositorLink   `json:"dispositors,omitempty"`
-	Patterns       []AspectPattern    `json:"patterns,omitempty"`
-	Stars          []StarHit          `json:"stars,omitempty"`
-	Hemispheres    *HemisphereSummary `json:"hemispheres,omitempty"`
-	Traditional    *TraditionalInfo   `json:"traditional,omitempty"`
+	Patterns        []AspectPattern    `json:"patterns,omitempty"`
+	Stars           []StarHit          `json:"stars,omitempty"`
+	Hemispheres     *HemisphereSummary `json:"hemispheres,omitempty"`
+	Traditional     *TraditionalInfo   `json:"traditional,omitempty"`
+	Shape           *ChartShapeInfo    `json:"shape,omitempty"`
+	DominantPlanets []DominantPlanet   `json:"dominant_planets,omitempty"`
+	DominantSigns   []DominantSign     `json:"dominant_signs,omitempty"`
 }
 
 // AlgorithmInfo describes a selectable calculation algorithm.
