@@ -171,7 +171,11 @@ func RenderWheelSVG(res domain.ChartResult) string {
 
 	// Center label with subtle backdrop so aspect lines stay crisp around it
 	b.WriteString(fmt.Sprintf(`<circle class="svg-inner-bg svg-ring" cx="%.0f" cy="%.0f" r="42" fill="#0b1220" fill-opacity="0.72" stroke="#1e293b" stroke-width="1"/>`, cx, cy))
-	dateStr := res.Input.Date.Format("2006-01-02")
+	centerDate := res.Input.Date
+	if res.AlgorithmID != "natal" && res.Input.EventDate != nil && !res.Input.EventDate.IsZero() {
+		centerDate = *res.Input.EventDate
+	}
+	dateStr := centerDate.Format("2006-01-02")
 	b.WriteString(fmt.Sprintf(
 		`<text class="svg-muted" x="%.0f" y="%.0f" fill="#94a3b8" font-size="11" text-anchor="middle">%s</text>`,
 		cx, cy-6, html.EscapeString(dateStr),
