@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telegram-бот — статус и тест</title>
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('astro_theme');
+        if (saved === 'light' || saved === 'classic' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --border: #334155;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #f87171;
+    }
+    :root[data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #0369a1;
+      --border: #cbd5e1;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f4efe6;
+      --surface: #fffdf7;
+      --surface-2: #f7f1e3;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #8b5a2b;
+      --accent-2: #6f451d;
+      --border: #d9cbb6;
+      --ok: #2f7a4d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .container { max-width: 920px; margin: 0 auto; padding: 24px 16px 64px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 1.65rem; }
+    p { margin: 0; color: var(--muted); }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 0.82rem; font-weight: 600; }
+    .badge-ok { border-color: var(--ok); color: var(--ok); }
+    .badge-warn { border-color: var(--warn); color: var(--warn); }
+    .export-link, .btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); text-decoration: none; font-size: 0.86rem; cursor: pointer; font-weight: 600; }
+    .btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; border: none; background: var(--accent-2); color: #fff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 0.94rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .stat-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+    .stat-val { font-size: 1rem; font-weight: 600; }
+    .notice-box { background: rgba(34, 197, 94, 0.14); border: 1px solid var(--ok); color: var(--ok); padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; }
+    .error-box { background: rgba(248, 113, 113, 0.14); border: 1px solid var(--danger); color: var(--danger); padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🤖 Telegram-бот: статус и тест</h1>
+        <p>Проверка подключения к Telegram Bot API (`getMe`) и отправка тестового сообщения.</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/divination">✨ Гадания</a>
+        <a class="export-link" href="/sky">🌃 Небо</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    {{if .Notice}}<div class="notice-box">{{.Notice}}</div>{{end}}
+    {{if .Error}}<div class="error-box">{{.Error}}</div>{{end}}
+
+    <div class="panel">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+        <h2 style="margin: 0; font-size: 1.15rem;">Статус подключения</h2>
+        {{if .Status.Connected}}
+          <span class="badge badge-ok">● Подключён{{if .Status.Username}} (@{{.Status.Username}}){{end}}</span>
+        {{else if .Status.Enabled}}
+          <span class="badge badge-warn">● Токен задан, нет связи</span>
+        {{else}}
+          <span class="badge">○ Отключён (не задан TELEGRAM_BOT_TOKEN)</span>
+        {{end}}
+      </div>
+
+      <div class="grid-2">
+        <div class="stat-card">
+          <div class="stat-label">Токен (`TELEGRAM_BOT_TOKEN`)</div>
+          <div class="stat-val">{{if .Status.Enabled}}Задан в .env{{else}}Не задан{{end}}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Бот (getMe)</div>
+          <div class="stat-val">{{if .Status.Connected}}{{.Status.FirstName}} (@{{.Status.Username}}, ID {{.Status.BotID}}){{else}}—{{end}}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Последний опрос (getUpdates)</div>
+          <div class="stat-val">{{if not .Status.LastPollAt.IsZero}}{{.Status.LastPollAt.Format "2006-01-02 15:04:05 UTC"}}{{else}}Ожидание…{{end}}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Последний Chat ID</div>
+          <div class="stat-val">{{if .Status.LastChatID}}{{.Status.LastChatID}}{{else}}—{{end}}</div>
+        </div>
+      </div>
+
+      {{if .Status.LastError}}
+        <div class="error-box" style="margin-top: 14px; margin-bottom: 0;">
+          <strong>Последняя ошибка:</strong> {{.Status.LastError}}
+        </div>
+      {{end}}
+    </div>
+
+    <form class="panel" method="POST" action="/telegram/test">
+      <h2 style="margin: 0 0 12px; font-size: 1.15rem;">📨 Отправить тестовое сообщение</h2>
+      <p style="margin-bottom: 14px; font-size: 0.9rem;">
+        Укажите числовой <code>Chat ID</code> получателя (чтобы бот запомнил ваш Chat ID автоматически, напишите ему <code>/start</code> в Telegram, либо задайте <code>TELEGRAM_CHAT_ID</code> в <code>.env</code>).
+      </p>
+      <div style="display: grid; gap: 12px;">
+        <div>
+          <label for="chat-id-input">Chat ID получателя</label>
+          <input id="chat-id-input" name="chat_id" type="text" value="{{.ChatID}}" placeholder="Например: 123456789" required />
+        </div>
+        <div>
+          <label for="test-msg-input">Текст сообщения (опционально)</label>
+          <textarea id="test-msg-input" name="message" rows="2" placeholder="Оставьте пустым для стандартного тестового сообщения">{{.Message}}</textarea>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button type="submit" class="btn-primary">📨 Отправить тестовое сообщение</button>
+          <a class="export-link" href="/telegram">🔄 Обновить статус</a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-toggle');
+      const themes = ['dark', 'light', 'classic'];
+      const labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function sync() {
+        if (!btn) return;
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        btn.textContent = labels[cur] || labels.dark;
+      }
+      sync();
+      if (btn) {
+        btn.addEventListener('click', function () {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          const idx = themes.indexOf(cur);
+          const next = themes[(idx + 1) % themes.length];
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('astro_theme', next); } catch (e) {}
+          sync();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

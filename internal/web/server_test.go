@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"astro-service/internal/auth"
 	"astro-service/internal/domain"
 	"astro-service/internal/store"
+	"astro-service/internal/tgbot"
 )
 
 func TestIndexRendersWithAuthenticatedUser(t *testing.T) {
@@ -551,5 +553,64 @@ func TestPublicShowcasesAndDivinationNote(t *testing.T) {
 	afterNote, _ := st.GetProfile("", prof.ID)
 	if afterNote.Divinations[0].Note != "Сбылось точно в срок!" {
 		t.Fatalf("expected saved note, got %q", afterNote.Divinations[0].Note)
+	}
+}
+
+type tgMockTransport func(*http.Request) (*http.Response, error)
+
+func (f tgMockTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTelegramStatusAndTestMessage(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	sent := false
+	srv.SetTelegramBot(&tgbot.Bot{
+		Token:   "tok",
+		BaseURL: "https://api.telegram.org",
+		HTTPClient: &http.Client{
+			Transport: tgMockTransport(func(r *http.Request) (*http.Response, error) {
+				if strings.Contains(r.URL.Path, "getMe") {
+					return &http.Response{
+						StatusCode: 200,
+						Body:       io.NopCloser(strings.NewReader(`{"ok":true,"result":{"id":555,"username":"astro_bot","first_name":"Astro"}}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				if strings.Contains(r.URL.Path, "sendMessage") {
+					sent = true
+					return &http.Response{
+						StatusCode: 200,
+						Body:       io.NopCloser(strings.NewReader(`{"ok":true}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				return &http.Response{StatusCode: 404, Body: io.NopCloser(strings.NewReader(""))}, nil
+			}),
+		},
+	})
+	handler := srv.Routes()
+
+	recGet := httptest.NewRecorder()
+	handler.ServeHTTP(recGet, httptest.NewRequest(http.MethodGet, "/telegram", nil))
+	if recGet.Code != http.StatusOK || !strings.Contains(recGet.Body.String(), "astro_bot") {
+		t.Fatalf("expected /telegram 200 with @astro_bot, got %d", recGet.Code)
+	}
+
+	recAPI := httptest.NewRecorder()
+	handler.ServeHTTP(recAPI, httptest.NewRequest(http.MethodGet, "/api/telegram/status", nil))
+	if recAPI.Code != http.StatusOK || !strings.Contains(recAPI.Body.String(), `"connected":true`) {
+		t.Fatalf("expected connected:true on /api/telegram/status, got %d: %s", recAPI.Code, recAPI.Body.String())
+	}
+
+	form := url.Values{"chat_id": {"12345"}, "message": {"Привет из теста"}}
+	reqPost := httptest.NewRequest(http.MethodPost, "/telegram/test", strings.NewReader(form.Encode()))
+	reqPost.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recPost := httptest.NewRecorder()
+	handler.ServeHTTP(recPost, reqPost)
+	if recPost.Code != http.StatusOK || !sent || !strings.Contains(recPost.Body.String(), "успешно отправлено") {
+		t.Fatalf("expected test message sent, got code=%d sent=%v", recPost.Code, sent)
 	}
 }

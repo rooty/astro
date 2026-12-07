@@ -20,6 +20,7 @@ import (
 	"astro-service/internal/interpret"
 	"astro-service/internal/render"
 	"astro-service/internal/store"
+	"astro-service/internal/tgbot"
 	"astro-service/internal/version"
 )
 
@@ -32,11 +33,17 @@ type Server struct {
 	tmpl     *template.Template
 	auth     *auth.Manager
 	store    *store.Store
+	tgBot    *tgbot.Bot
 }
 
 // SetStore attaches a persistent profile/calculation store to the server.
 func (s *Server) SetStore(st *store.Store) {
 	s.store = st
+}
+
+// SetTelegramBot attaches an optional Telegram Bot client for status & test messages.
+func (s *Server) SetTelegramBot(b *tgbot.Bot) {
+	s.tgBot = b
 }
 
 // NewServer creates a new Server with parsed templates and optional Google auth manager.
@@ -67,6 +74,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /retrograde", s.handleRetrograde)
 	mux.HandleFunc("GET /horoscope", s.handleHoroscope)
 	mux.HandleFunc("GET /catalog", s.handleCatalog)
+	mux.HandleFunc("GET /telegram", s.handleTelegramPage)
+	mux.HandleFunc("POST /telegram/test", s.handleTelegramTest)
+	mux.HandleFunc("GET /api/telegram/status", s.handleAPITelegramStatus)
 	mux.HandleFunc("POST /api/ai/interpret", s.handleAPIAIInterpret)
 	mux.HandleFunc("GET /divination", s.handleDivination)
 	mux.HandleFunc("POST /divination/note", s.handleDivinationNote)

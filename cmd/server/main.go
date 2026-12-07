@@ -53,6 +53,7 @@ func main() {
 	log.Printf("Profile store loaded from %s", dataFile)
 
 	if bot := tgbot.NewFromEnv(); bot != nil {
+		srv.SetTelegramBot(bot)
 		go bot.Start(context.Background())
 	} else {
 		log.Printf("Telegram bot disabled (set TELEGRAM_BOT_TOKEN to enable)")

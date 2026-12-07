@@ -9,7 +9,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"astro-service/internal/astro"
@@ -22,6 +24,23 @@ type Bot struct {
 	Token      string
 	BaseURL    string
 	HTTPClient *http.Client
+
+	mu         sync.RWMutex
+	lastPollAt time.Time
+	lastError  string
+	lastChatID int64
+}
+
+// BotStatus describes the current Telegram Bot connection and polling state.
+type BotStatus struct {
+	Enabled    bool      `json:"enabled"`
+	Connected  bool      `json:"connected"`
+	BotID      int64     `json:"bot_id,omitempty"`
+	Username   string    `json:"username,omitempty"`
+	FirstName  string    `json:"first_name,omitempty"`
+	LastChatID int64     `json:"last_chat_id,omitempty"`
+	LastPollAt time.Time `json:"last_poll_at,omitempty"`
+	LastError  string    `json:"last_error,omitempty"`
 }
 
 // Update mirrors a subset of Telegram's Update JSON object.
@@ -206,11 +225,95 @@ func (b *Bot) SendMessage(ctx context.Context, chatID int64, text string) error 
 		return err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, resp.Body)
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("telegram sendMessage status %d", resp.StatusCode)
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return fmt.Errorf("telegram sendMessage status %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
+	_, _ = io.Copy(io.Discard, resp.Body)
 	return nil
+}
+
+// CheckStatus queries Telegram getMe and combines it with live polling metrics.
+func (b *Bot) CheckStatus(ctx context.Context) BotStatus {
+	var st BotStatus
+	if rawChat := strings.TrimSpace(os.Getenv("TELEGRAM_CHAT_ID")); rawChat != "" {
+		if id, err := strconv.ParseInt(rawChat, 10, 64); err == nil {
+			st.LastChatID = id
+		}
+	}
+	if b == nil || strings.TrimSpace(b.Token) == "" {
+		return st
+	}
+	st.Enabled = true
+
+	b.mu.RLock()
+	st.LastPollAt = b.lastPollAt
+	st.LastError = b.lastError
+	if b.lastChatID != 0 {
+		st.LastChatID = b.lastChatID
+	}
+	b.mu.RUnlock()
+
+	client := b.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: 5 * time.Second}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, b.apiURL("getMe"), nil)
+	if err != nil {
+		st.LastError = err.Error()
+		return st
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		st.LastError = err.Error()
+		return st
+	}
+	defer resp.Body.Close()
+
+	var me struct {
+		OK          bool   `json:"ok"`
+		Description string `json:"description"`
+		Result      struct {
+			ID        int64  `json:"id"`
+			Username  string `json:"username"`
+			FirstName string `json:"first_name"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&me); err != nil {
+		st.LastError = err.Error()
+		return st
+	}
+	if !me.OK {
+		if me.Description != "" {
+			st.LastError = me.Description
+		} else {
+			st.LastError = fmt.Sprintf("telegram getMe status %d", resp.StatusCode)
+		}
+		return st
+	}
+	st.Connected = true
+	st.BotID = me.Result.ID
+	st.Username = me.Result.Username
+	st.FirstName = me.Result.FirstName
+	return st
+}
+
+// SendTestMessage sends a verification message to chatID.
+func (b *Bot) SendTestMessage(ctx context.Context, chatID int64, text string) error {
+	if b == nil || strings.TrimSpace(b.Token) == "" {
+		return fmt.Errorf("TELEGRAM_BOT_TOKEN не задан")
+	}
+	if chatID == 0 {
+		return fmt.Errorf("укажите Chat ID получателя")
+	}
+	msg := strings.TrimSpace(text)
+	if msg == "" {
+		msg = fmt.Sprintf("✅ Тестовое сообщение от Astro Service (%s).\nTelegram-бот подключён и работает корректно!", time.Now().Format("2006-01-02 15:04:05"))
+	}
+	return b.SendMessage(ctx, chatID, msg)
 }
 
 // PollOnce performs a single getUpdates request and replies to any message updates.
@@ -229,6 +332,9 @@ func (b *Bot) PollOnce(ctx context.Context, offset int64) (int64, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		b.mu.Lock()
+		b.lastError = err.Error()
+		b.mu.Unlock()
 		return offset, err
 	}
 	defer resp.Body.Close()
@@ -237,14 +343,27 @@ func (b *Bot) PollOnce(ctx context.Context, offset int64) (int64, error) {
 		Result []Update `json:"result"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		b.mu.Lock()
+		b.lastError = err.Error()
+		b.mu.Unlock()
 		return offset, err
 	}
+	b.mu.Lock()
+	b.lastPollAt = time.Now().UTC()
+	b.lastError = ""
+	b.mu.Unlock()
+
 	nextOffset := offset
 	for _, u := range body.Result {
 		if u.UpdateID >= nextOffset {
 			nextOffset = u.UpdateID + 1
 		}
 		if u.Message != nil {
+			if u.Message.Chat.ID != 0 {
+				b.mu.Lock()
+				b.lastChatID = u.Message.Chat.ID
+				b.mu.Unlock()
+			}
 			reply := b.HandleUpdate(u)
 			if reply != "" {
 				if err := b.SendMessage(ctx, u.Message.Chat.ID, reply); err != nil {

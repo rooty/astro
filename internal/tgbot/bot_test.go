@@ -86,4 +86,26 @@ func TestPollOnceWithMockTransport(t *testing.T) {
 	if !strings.Contains(sentURL, "sendMessage") || !strings.Contains(sentText, "777") {
 		t.Fatalf("expected sendMessage payload to chat 777, got url=%s body=%s", sentURL, sentText)
 	}
+
+	// CheckStatus should call getMe and retain lastChatID=777 from PollOnce
+	client2 := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(r.URL.Path, "getMe") {
+				return &http.Response{
+					StatusCode: 200,
+					Body:       io.NopCloser(strings.NewReader(`{"ok":true,"result":{"id":99,"username":"astro_test_bot","first_name":"AstroBot"}}`)),
+					Header:     make(http.Header),
+				}, nil
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true}`)), Header: make(http.Header)}, nil
+		}),
+	}
+	bot.HTTPClient = client2
+	st := bot.CheckStatus(context.Background())
+	if !st.Enabled || !st.Connected || st.Username != "astro_test_bot" || st.LastChatID != 777 {
+		t.Fatalf("unexpected BotStatus: %+v", st)
+	}
+	if err := bot.SendTestMessage(context.Background(), 777, ""); err != nil {
+		t.Fatalf("SendTestMessage failed: %v", err)
+	}
 }
