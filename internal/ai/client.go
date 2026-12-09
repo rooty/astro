@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -60,26 +61,54 @@ func (c *Client) Synthesize(ctx context.Context, reportMD, question string) (str
 	return "", errors.New("AI-синтез не настроен: задайте GEMINI_API_KEY или OPENAI_API_KEY в .env")
 }
 
+func redactSecret(s, secret string) string {
+	if secret == "" || s == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, secret, "[REDACTED]")
+}
+
+func sanitizeAPIKeyError(err error, apiKey string) error {
+	if err == nil || apiKey == "" {
+		return err
+	}
+	if ue, ok := err.(*url.Error); ok {
+		return &url.Error{
+			Op:  ue.Op,
+			URL: redactSecret(ue.URL, apiKey),
+			Err: sanitizeAPIKeyError(ue.Err, apiKey),
+		}
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		ue.URL = redactSecret(ue.URL, apiKey)
+	}
+	if strings.Contains(err.Error(), apiKey) {
+		return errors.New(redactSecret(err.Error(), apiKey))
+	}
+	return err
+}
+
 func callGemini(ctx context.Context, client *http.Client, apiKey, prompt string) (string, error) {
 	bodyBytes, _ := json.Marshal(map[string]any{
 		"contents": []map[string]any{
 			{"parts": []map[string]string{{"text": prompt}}},
 		},
 	})
-	url := "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+	endpoint := "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return "", err
+		return "", sanitizeAPIKeyError(err, apiKey)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", sanitizeAPIKeyError(err, apiKey)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 300 {
-		return "", fmt.Errorf("gemini error %d: %s", resp.StatusCode, string(raw))
+		return "", fmt.Errorf("gemini error %d: %s", resp.StatusCode, redactSecret(string(raw), apiKey))
 	}
 	var parsed struct {
 		Candidates []struct {
@@ -91,7 +120,7 @@ func callGemini(ctx context.Context, client *http.Client, apiKey, prompt string)
 		} `json:"candidates"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return "", err
+		return "", sanitizeAPIKeyError(err, apiKey)
 	}
 	if len(parsed.Candidates) == 0 || len(parsed.Candidates[0].Content.Parts) == 0 {
 		return "", errors.New("empty response from Gemini")
@@ -108,18 +137,18 @@ func callOpenAI(ctx context.Context, client *http.Client, apiKey, prompt string)
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openai.com/v1/chat/completions", bytes.NewReader(bodyBytes))
 	if err != nil {
-		return "", err
+		return "", sanitizeAPIKeyError(err, apiKey)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", sanitizeAPIKeyError(err, apiKey)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 300 {
-		return "", fmt.Errorf("openai error %d: %s", resp.StatusCode, string(raw))
+		return "", fmt.Errorf("openai error %d: %s", resp.StatusCode, redactSecret(string(raw), apiKey))
 	}
 	var parsed struct {
 		Choices []struct {
@@ -129,7 +158,7 @@ func callOpenAI(ctx context.Context, client *http.Client, apiKey, prompt string)
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return "", err
+		return "", sanitizeAPIKeyError(err, apiKey)
 	}
 	if len(parsed.Choices) == 0 {
 		return "", errors.New("empty response from OpenAI")

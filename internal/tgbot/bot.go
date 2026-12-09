@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -80,6 +82,34 @@ func (b *Bot) apiURL(method string) string {
 		base = "https://api.telegram.org"
 	}
 	return fmt.Sprintf("%s/bot%s/%s", base, b.Token, method)
+}
+
+func redactSecret(s, secret string) string {
+	if secret == "" || s == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, secret, "[REDACTED]")
+}
+
+func sanitizeTokenError(err error, token string) error {
+	if err == nil || token == "" {
+		return err
+	}
+	if ue, ok := err.(*url.Error); ok {
+		return &url.Error{
+			Op:  ue.Op,
+			URL: redactSecret(ue.URL, token),
+			Err: sanitizeTokenError(ue.Err, token),
+		}
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		ue.URL = redactSecret(ue.URL, token)
+	}
+	if strings.Contains(err.Error(), token) {
+		return errors.New(redactSecret(err.Error(), token))
+	}
+	return err
 }
 
 // HandleUpdate processes an incoming Telegram update and returns the reply text.
@@ -217,17 +247,17 @@ func (b *Bot) SendMessage(ctx context.Context, chatID int64, text string) error 
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.apiURL("sendMessage"), bytes.NewReader(payload))
 	if err != nil {
-		return err
+		return sanitizeTokenError(err, b.Token)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return sanitizeTokenError(err, b.Token)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return fmt.Errorf("telegram sendMessage status %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+		return fmt.Errorf("telegram sendMessage status %d: %s", resp.StatusCode, redactSecret(strings.TrimSpace(string(raw)), b.Token))
 	}
 	_, _ = io.Copy(io.Discard, resp.Body)
 	return nil
@@ -263,12 +293,12 @@ func (b *Bot) CheckStatus(ctx context.Context) BotStatus {
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, b.apiURL("getMe"), nil)
 	if err != nil {
-		st.LastError = err.Error()
+		st.LastError = sanitizeTokenError(err, b.Token).Error()
 		return st
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		st.LastError = err.Error()
+		st.LastError = sanitizeTokenError(err, b.Token).Error()
 		return st
 	}
 	defer resp.Body.Close()
@@ -283,12 +313,12 @@ func (b *Bot) CheckStatus(ctx context.Context) BotStatus {
 		} `json:"result"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&me); err != nil {
-		st.LastError = err.Error()
+		st.LastError = sanitizeTokenError(err, b.Token).Error()
 		return st
 	}
-	if !me.OK {
+	if resp.StatusCode >= 300 || !me.OK {
 		if me.Description != "" {
-			st.LastError = me.Description
+			st.LastError = redactSecret(me.Description, b.Token)
 		} else {
 			st.LastError = fmt.Sprintf("telegram getMe status %d", resp.StatusCode)
 		}
@@ -325,13 +355,18 @@ func (b *Bot) PollOnce(ctx context.Context, offset int64) (int64, error) {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	url := fmt.Sprintf("%s?timeout=20&offset=%d", b.apiURL("getUpdates"), offset)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	rawURL := fmt.Sprintf("%s?timeout=20&offset=%d", b.apiURL("getUpdates"), offset)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
+		err = sanitizeTokenError(err, b.Token)
+		b.mu.Lock()
+		b.lastError = err.Error()
+		b.mu.Unlock()
 		return offset, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		err = sanitizeTokenError(err, b.Token)
 		b.mu.Lock()
 		b.lastError = err.Error()
 		b.mu.Unlock()
@@ -339,10 +374,25 @@ func (b *Bot) PollOnce(ctx context.Context, offset int64) (int64, error) {
 	}
 	defer resp.Body.Close()
 	var body struct {
-		OK     bool     `json:"ok"`
-		Result []Update `json:"result"`
+		OK          bool     `json:"ok"`
+		Description string   `json:"description"`
+		Result      []Update `json:"result"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		err = sanitizeTokenError(err, b.Token)
+		b.mu.Lock()
+		b.lastError = err.Error()
+		b.mu.Unlock()
+		return offset, err
+	}
+	if resp.StatusCode >= 300 || !body.OK {
+		msg := redactSecret(strings.TrimSpace(body.Description), b.Token)
+		if msg == "" {
+			msg = fmt.Sprintf("telegram getUpdates status %d", resp.StatusCode)
+		} else if resp.StatusCode >= 300 {
+			msg = fmt.Sprintf("telegram getUpdates status %d: %s", resp.StatusCode, msg)
+		}
+		err := errors.New(msg)
 		b.mu.Lock()
 		b.lastError = err.Error()
 		b.mu.Unlock()

@@ -614,3 +614,141 @@ func TestTelegramStatusAndTestMessage(t *testing.T) {
 		t.Fatalf("expected test message sent, got code=%d sent=%v", recPost.Code, sent)
 	}
 }
+
+func TestInvalidCoordinatesRejectedAcrossEndpoints(t *testing.T) {
+	reg := algorithms.NewRegistry()
+	srv, err := NewServer(reg)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	st, err := store.NewStore(filepath.Join(t.TempDir(), "astro.json"))
+	if err != nil {
+		t.Fatalf("NewStore failed: %v", err)
+	}
+	srv.SetStore(st)
+	handler := srv.Routes()
+
+	prof, err := st.CreateProfile("", "Координатный Тест", store.ProfileBase{
+		DatesRaw: "1992-07-14 09:30",
+		City:     "Москва",
+		Timezone: "Europe/Moscow",
+		Lat:      55.7558,
+		Lon:      37.6173,
+	})
+	if err != nil {
+		t.Fatalf("CreateProfile failed: %v", err)
+	}
+
+	badCoords := []struct {
+		name string
+		lat  string
+		lon  string
+	}{
+		{name: "NaN_lat", lat: "NaN", lon: "37.6173"},
+		{name: "Inf_lat", lat: "Inf", lon: "37.6173"},
+		{name: "NegInf_lat", lat: "-Inf", lon: "37.6173"},
+		{name: "OOR_lat", lat: "91", lon: "37.6173"},
+		{name: "NaN_lon", lat: "55.7558", lon: "NaN"},
+		{name: "Inf_lon", lat: "55.7558", lon: "Inf"},
+		{name: "NegInf_lon", lat: "55.7558", lon: "-Inf"},
+		{name: "OOR_lon", lat: "55.7558", lon: "-181"},
+	}
+
+	for _, tc := range badCoords {
+		t.Run(tc.name, func(t *testing.T) {
+			// 1. GET /
+			q := url.Values{
+				"dates": {"1992-07-14 09:30"},
+				"lat":   {tc.lat},
+				"lon":   {tc.lon},
+			}
+			recIdx := httptest.NewRecorder()
+			handler.ServeHTTP(recIdx, httptest.NewRequest(http.MethodGet, "/?"+q.Encode(), nil))
+			if recIdx.Code != http.StatusBadRequest {
+				t.Fatalf("GET / (%s): expected 400, got %d", tc.name, recIdx.Code)
+			}
+
+			// 2. POST /profiles
+			createForm := url.Values{
+				"name": {"ПлохиеКоординаты"},
+				"lat":  {tc.lat},
+				"lon":  {tc.lon},
+			}
+			reqCreate := httptest.NewRequest(http.MethodPost, "/profiles", strings.NewReader(createForm.Encode()))
+			reqCreate.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			recCreate := httptest.NewRecorder()
+			handler.ServeHTTP(recCreate, reqCreate)
+			if recCreate.Code != http.StatusBadRequest {
+				t.Fatalf("POST /profiles (%s): expected 400, got %d", tc.name, recCreate.Code)
+			}
+
+			// 3. POST /profiles/base
+			baseForm := url.Values{
+				"profile_id": {prof.ID},
+				"dates":      {"1992-07-14 09:30"},
+				"city":       {"Москва"},
+				"tz":         {"Europe/Moscow"},
+				"lat":        {tc.lat},
+				"lon":        {tc.lon},
+			}
+			reqBase := httptest.NewRequest(http.MethodPost, "/profiles/base", strings.NewReader(baseForm.Encode()))
+			reqBase.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			recBase := httptest.NewRecorder()
+			handler.ServeHTTP(recBase, reqBase)
+			if recBase.Code != http.StatusBadRequest {
+				t.Fatalf("POST /profiles/base (%s): expected 400, got %d", tc.name, recBase.Code)
+			}
+
+			// 4. GET /export/svg
+			expQ := url.Values{
+				"date": {"1992-07-14 09:30"},
+				"algo": {"tropical_equal"},
+				"kind": {"wheel"},
+				"lat":  {tc.lat},
+				"lon":  {tc.lon},
+			}
+			recSVG := httptest.NewRecorder()
+			handler.ServeHTTP(recSVG, httptest.NewRequest(http.MethodGet, "/export/svg?"+expQ.Encode(), nil))
+			if recSVG.Code != http.StatusBadRequest {
+				t.Fatalf("GET /export/svg (%s): expected 400, got %d", tc.name, recSVG.Code)
+			}
+		})
+	}
+
+	// 5. POST /api/generate with out-of-range and non-finite coordinates
+	for _, body := range []string{
+		`{"dates":["1992-07-14 09:30"],"latitude":91,"longitude":37.6173}`,
+		`{"dates":["1992-07-14 09:30"],"latitude":55.7558,"longitude":-181}`,
+		`{"dates":["1992-07-14 09:30"],"latitude":NaN,"longitude":37.6173}`,
+		`{"dates":["1992-07-14 09:30"],"latitude":55.7558,"longitude":Inf}`,
+	} {
+		reqAPI := httptest.NewRequest(http.MethodPost, "/api/generate", strings.NewReader(body))
+		recAPI := httptest.NewRecorder()
+		handler.ServeHTTP(recAPI, reqAPI)
+		if recAPI.Code != http.StatusBadRequest {
+			t.Fatalf("POST /api/generate (%s): expected 400, got %d: %s", body, recAPI.Code, recAPI.Body.String())
+		}
+	}
+
+	// 6. Store is not poisoned: existing profile base is intact, GET /api/profiles and POST /api/profiles work
+	gotProf, ok := st.GetProfile("", prof.ID)
+	if !ok || gotProf.Base.Lat != 55.7558 || gotProf.Base.Lon != 37.6173 {
+		t.Fatalf("existing profile base mutated unexpectedly: %+v", gotProf.Base)
+	}
+	if all := st.ListProfiles(""); len(all) != 1 {
+		t.Fatalf("expected only 1 profile in store after rejected creates, got %d", len(all))
+	}
+
+	recList := httptest.NewRecorder()
+	handler.ServeHTTP(recList, httptest.NewRequest(http.MethodGet, "/api/profiles", nil))
+	if recList.Code != http.StatusOK || !strings.Contains(recList.Body.String(), prof.ID) {
+		t.Fatalf("GET /api/profiles failed after bad coordinate requests: %d %s", recList.Code, recList.Body.String())
+	}
+
+	reqNew := httptest.NewRequest(http.MethodPost, "/api/profiles", strings.NewReader(`{"name":"Валидный Профиль"}`))
+	recNew := httptest.NewRecorder()
+	handler.ServeHTTP(recNew, reqNew)
+	if recNew.Code != http.StatusCreated || !strings.Contains(recNew.Body.String(), "Валидный Профиль") {
+		t.Fatalf("POST /api/profiles failed after bad coordinate requests: %d %s", recNew.Code, recNew.Body.String())
+	}
+}

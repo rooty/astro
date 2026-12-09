@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -127,18 +128,18 @@ type formState struct {
 	EventDate        string
 	TimeUnknown      bool
 	Algo             string
-	City            string
-	Timezone        string
-	Lat             string
-	Lon             string
-	ShowWheel       bool
-	ShowBalance     bool
-	ShowAspectGrid  bool
-	ShowPositions   bool
-	ShowAspects     bool
-	ShowDispositors bool
-	ShowStructure   bool
-	ShowInterpret   bool
+	City             string
+	Timezone         string
+	Lat              string
+	Lon              string
+	ShowWheel        bool
+	ShowBalance      bool
+	ShowAspectGrid   bool
+	ShowPositions    bool
+	ShowAspects      bool
+	ShowDispositors  bool
+	ShowStructure    bool
+	ShowInterpret    bool
 }
 
 type renderedResult struct {
@@ -295,18 +296,18 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			EventDate:        eventDateStr,
 			TimeUnknown:      timeUnknown,
 			Algo:             algoID,
-			City:            cityStr,
-			Timezone:        tzStr,
-			Lat:             latStr,
-			Lon:             lonStr,
-			ShowWheel:       showWheel,
-			ShowBalance:     showBalance,
-			ShowAspectGrid:  showAspectGrid,
-			ShowPositions:   showPositions,
-			ShowAspects:     showAspects,
-			ShowDispositors: showDispositors,
-			ShowStructure:   showStructure,
-			ShowInterpret:   showInterpret,
+			City:             cityStr,
+			Timezone:         tzStr,
+			Lat:              latStr,
+			Lon:              lonStr,
+			ShowWheel:        showWheel,
+			ShowBalance:      showBalance,
+			ShowAspectGrid:   showAspectGrid,
+			ShowPositions:    showPositions,
+			ShowAspects:      showAspects,
+			ShowDispositors:  showDispositors,
+			ShowStructure:    showStructure,
+			ShowInterpret:    showInterpret,
 		},
 	}
 	if q.Get("base_saved") == "1" && activeProfile != nil {
@@ -342,15 +343,15 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	data.SelectedAlgoDesc = alg.Info().Description
 
-	lat, err := strconv.ParseFloat(latStr, 64)
+	lat, err := parseCoordinate(latStr, -90, 90, "Некорректная широта")
 	if err != nil {
-		data.Error = "Некорректная широта"
+		data.Error = err.Error()
 		s.renderPage(w, http.StatusBadRequest, data)
 		return
 	}
-	lon, err := strconv.ParseFloat(lonStr, 64)
+	lon, err := parseCoordinate(lonStr, -180, 180, "Некорректная долгота")
 	if err != nil {
-		data.Error = "Некорректная долгота"
+		data.Error = err.Error()
 		s.renderPage(w, http.StatusBadRequest, data)
 		return
 	}
@@ -472,8 +473,23 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
-	lat, _ := strconv.ParseFloat(r.FormValue("lat"), 64)
-	lon, _ := strconv.ParseFloat(r.FormValue("lon"), 64)
+	var lat, lon float64
+	if raw := strings.TrimSpace(r.FormValue("lat")); raw != "" {
+		var err error
+		lat, err = parseCoordinate(raw, -90, 90, "некорректная широта")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	if raw := strings.TrimSpace(r.FormValue("lon")); raw != "" {
+		var err error
+		lon, err = parseCoordinate(raw, -180, 180, "некорректная долгота")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
 	base := store.ProfileBase{
 		DatesRaw: strings.TrimSpace(r.FormValue("dates")),
 		City:     strings.TrimSpace(r.FormValue("city")),
@@ -499,14 +515,14 @@ func (s *Server) handleUpdateProfileBase(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	profileID := strings.TrimSpace(r.FormValue("profile_id"))
-	lat, err := strconv.ParseFloat(r.FormValue("lat"), 64)
+	lat, err := parseCoordinate(r.FormValue("lat"), -90, 90, "некорректная широта")
 	if err != nil {
-		http.Error(w, "некорректная широта", http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	lon, err := strconv.ParseFloat(r.FormValue("lon"), 64)
+	lon, err := parseCoordinate(r.FormValue("lon"), -180, 180, "некорректная долгота")
 	if err != nil {
-		http.Error(w, "некорректная долгота", http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	base := store.ProfileBase{
@@ -866,6 +882,10 @@ func (s *Server) handleAPIGenerate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "dates array is required", http.StatusBadRequest)
 		return
 	}
+	if err := validateCoordinates(req.Latitude, req.Longitude); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	loc, err := loadLocation(req.Timezone)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -925,8 +945,21 @@ func (s *Server) calculateFromQuery(r *http.Request) (domain.ChartResult, error)
 	if !ok {
 		return domain.ChartResult{}, fmt.Errorf("unknown algorithm: %s", algoID)
 	}
-	lat, _ := strconv.ParseFloat(q.Get("lat"), 64)
-	lon, _ := strconv.ParseFloat(q.Get("lon"), 64)
+	var lat, lon float64
+	if raw := strings.TrimSpace(q.Get("lat")); raw != "" {
+		var err error
+		lat, err = parseCoordinate(raw, -90, 90, "invalid latitude")
+		if err != nil {
+			return domain.ChartResult{}, err
+		}
+	}
+	if raw := strings.TrimSpace(q.Get("lon")); raw != "" {
+		var err error
+		lon, err = parseCoordinate(raw, -180, 180, "invalid longitude")
+		if err != nil {
+			return domain.ChartResult{}, err
+		}
+	}
 	// DateQuery is always passed in UTC from the rendered result links
 	inp, err := parseSingleDate(q.Get("date"), time.UTC, lat, lon)
 	if err != nil {
@@ -1027,4 +1060,22 @@ func parseSingleDate(raw string, loc *time.Location, lat, lon float64) (domain.B
 		}, nil
 	}
 	return domain.BirthInput{}, fmt.Errorf("неверный формат даты %q (ожидается ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ)", raw)
+}
+
+func validateCoordinates(lat, lon float64) error {
+	if math.IsNaN(lat) || math.IsInf(lat, 0) || lat < -90 || lat > 90 {
+		return fmt.Errorf("invalid latitude: must be a finite number between -90 and 90")
+	}
+	if math.IsNaN(lon) || math.IsInf(lon, 0) || lon < -180 || lon > 180 {
+		return fmt.Errorf("invalid longitude: must be a finite number between -180 and 180")
+	}
+	return nil
+}
+
+func parseCoordinate(raw string, min, max float64, label string) (float64, error) {
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < min || v > max {
+		return 0, fmt.Errorf("%s", label)
+	}
+	return v, nil
 }

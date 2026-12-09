@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -134,6 +135,9 @@ func (s *Store) CreateProfile(ownerEmail, name string, base ...ProfileBase) (Pro
 	var b ProfileBase
 	if len(base) > 0 {
 		b = base[0]
+		if err := validateProfileBase(b); err != nil {
+			return Profile{}, err
+		}
 	}
 
 	s.mu.Lock()
@@ -146,8 +150,10 @@ func (s *Store) CreateProfile(ownerEmail, name string, base ...ProfileBase) (Pro
 		Base:       b,
 		CreatedAt:  time.Now().UTC(),
 	}
+	prev := s.profiles
 	s.profiles = append(s.profiles, p)
 	if err := s.saveLocked(); err != nil {
+		s.profiles = prev
 		return Profile{}, err
 	}
 	return p, nil
@@ -155,6 +161,10 @@ func (s *Store) CreateProfile(ownerEmail, name string, base ...ProfileBase) (Pro
 
 // UpdateProfileBase updates the base birth data of an existing profile.
 func (s *Store) UpdateProfileBase(ownerEmail, profileID string, base ProfileBase) error {
+	if err := validateProfileBase(base); err != nil {
+		return err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -166,8 +176,13 @@ func (s *Store) UpdateProfileBase(ownerEmail, profileID string, base ProfileBase
 		if owner != "" && s.profiles[i].OwnerEmail != "" && s.profiles[i].OwnerEmail != owner {
 			return errors.New("доступ к профилю запрещён")
 		}
+		prev := s.profiles[i].Base
 		s.profiles[i].Base = base
-		return s.saveLocked()
+		if err := s.saveLocked(); err != nil {
+			s.profiles[i].Base = prev
+			return err
+		}
+		return nil
 	}
 	return fmt.Errorf("профиль %s не найден", profileID)
 }
@@ -248,8 +263,10 @@ func (s *Store) AddCalculation(ownerEmail, profileID, city string, res domain.Ch
 			AlgorithmName: res.AlgorithmName,
 			Result:        res,
 		}
+		prevCalcs := s.profiles[i].Calculations
 		s.profiles[i].Calculations = append(s.profiles[i].Calculations, calc)
 		if err := s.saveLocked(); err != nil {
+			s.profiles[i].Calculations = prevCalcs
 			return SavedCalculation{}, err
 		}
 		return calc, nil
@@ -273,8 +290,15 @@ func (s *Store) DeleteCalculation(ownerEmail, profileID, calcID string) error {
 		calcs := s.profiles[i].Calculations
 		for j, c := range calcs {
 			if c.ID == calcID {
-				s.profiles[i].Calculations = append(calcs[:j], calcs[j+1:]...)
-				return s.saveLocked()
+				next := make([]SavedCalculation, 0, len(calcs)-1)
+				next = append(next, calcs[:j]...)
+				next = append(next, calcs[j+1:]...)
+				s.profiles[i].Calculations = next
+				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Calculations = calcs
+					return err
+				}
+				return nil
 			}
 		}
 		return fmt.Errorf("расчёт %s не найден", calcID)
@@ -304,8 +328,10 @@ func (s *Store) EnableShare(ownerEmail, profileID, calcID string) (string, error
 				if err != nil {
 					return "", err
 				}
+				prevTok := s.profiles[i].Calculations[j].ShareToken
 				s.profiles[i].Calculations[j].ShareToken = tok
 				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Calculations[j].ShareToken = prevTok
 					return "", err
 				}
 				return tok, nil
@@ -331,8 +357,13 @@ func (s *Store) RevokeShare(ownerEmail, profileID, calcID string) error {
 		}
 		for j := range s.profiles[i].Calculations {
 			if s.profiles[i].Calculations[j].ID == calcID {
+				prevTok := s.profiles[i].Calculations[j].ShareToken
 				s.profiles[i].Calculations[j].ShareToken = ""
-				return s.saveLocked()
+				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Calculations[j].ShareToken = prevTok
+					return err
+				}
+				return nil
 			}
 		}
 		return fmt.Errorf("расчёт %s не найден", calcID)
@@ -382,8 +413,10 @@ func (s *Store) AddDivination(ownerEmail, profileID string, res divination.Divin
 			CreatedAt: time.Now().UTC(),
 			Result:    res,
 		}
+		prevDivs := s.profiles[i].Divinations
 		s.profiles[i].Divinations = append(s.profiles[i].Divinations, item)
 		if err := s.saveLocked(); err != nil {
+			s.profiles[i].Divinations = prevDivs
 			return SavedDivination{}, err
 		}
 		return item, nil
@@ -406,8 +439,13 @@ func (s *Store) UpdateDivinationNote(ownerEmail, profileID, divID, note string) 
 		}
 		for j := range s.profiles[i].Divinations {
 			if s.profiles[i].Divinations[j].ID == divID {
+				prevNote := s.profiles[i].Divinations[j].Note
 				s.profiles[i].Divinations[j].Note = strings.TrimSpace(note)
-				return s.saveLocked()
+				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Divinations[j].Note = prevNote
+					return err
+				}
+				return nil
 			}
 		}
 		return fmt.Errorf("расклад %s не найден", divID)
@@ -431,8 +469,15 @@ func (s *Store) DeleteDivination(ownerEmail, profileID, divID string) error {
 		divs := s.profiles[i].Divinations
 		for j, d := range divs {
 			if d.ID == divID {
-				s.profiles[i].Divinations = append(divs[:j], divs[j+1:]...)
-				return s.saveLocked()
+				next := make([]SavedDivination, 0, len(divs)-1)
+				next = append(next, divs[:j]...)
+				next = append(next, divs[j+1:]...)
+				s.profiles[i].Divinations = next
+				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Divinations = divs
+					return err
+				}
+				return nil
 			}
 		}
 		return fmt.Errorf("расклад %s не найден", divID)
@@ -462,8 +507,10 @@ func (s *Store) EnableDivinationShare(ownerEmail, profileID, divID string) (stri
 				if err != nil {
 					return "", err
 				}
+				prevTok := s.profiles[i].Divinations[j].ShareToken
 				s.profiles[i].Divinations[j].ShareToken = tok
 				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Divinations[j].ShareToken = prevTok
 					return "", err
 				}
 				return tok, nil
@@ -489,8 +536,13 @@ func (s *Store) RevokeDivinationShare(ownerEmail, profileID, divID string) error
 		}
 		for j := range s.profiles[i].Divinations {
 			if s.profiles[i].Divinations[j].ID == divID {
+				prevTok := s.profiles[i].Divinations[j].ShareToken
 				s.profiles[i].Divinations[j].ShareToken = ""
-				return s.saveLocked()
+				if err := s.saveLocked(); err != nil {
+					s.profiles[i].Divinations[j].ShareToken = prevTok
+					return err
+				}
+				return nil
 			}
 		}
 		return fmt.Errorf("расклад %s не найден", divID)
@@ -527,4 +579,14 @@ func newToken(bytesLen int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func validateProfileBase(b ProfileBase) error {
+	if math.IsNaN(b.Lat) || math.IsInf(b.Lat, 0) || b.Lat < -90 || b.Lat > 90 {
+		return fmt.Errorf("некорректная широта: %v (допустимо от -90 до 90)", b.Lat)
+	}
+	if math.IsNaN(b.Lon) || math.IsInf(b.Lon, 0) || b.Lon < -180 || b.Lon > 180 {
+		return fmt.Errorf("некорректная долгота: %v (допустимо от -180 до 180)", b.Lon)
+	}
+	return nil
 }
