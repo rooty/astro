@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"astro-service/internal/algorithms"
 	"astro-service/internal/auth"
@@ -30,9 +31,9 @@ func main() {
 	}
 	authMgr := auth.NewManager(authCfg)
 	if authMgr.Enabled() {
-		log.Printf("Google Auth enabled (redirect: %s)", authCfg.RedirectURL)
+		log.Printf("OAuth enabled (%s)", strings.Join(authMgr.ProviderNames(), ", "))
 	} else {
-		log.Printf("Google Auth disabled (set GOOGLE_AUTH_ENABLED=true to enable)")
+		log.Printf("OAuth disabled (configure GOOGLE/GITHUB/YANDEX/OAUTH_* in .env to enable)")
 	}
 
 	reg := algorithms.NewRegistry()

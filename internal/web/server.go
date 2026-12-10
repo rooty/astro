@@ -110,11 +110,7 @@ func (s *Server) Routes() http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 	if s.auth != nil {
-		mux.HandleFunc("GET /auth/login", s.auth.HandleLogin)
-		mux.HandleFunc("GET /auth/google/start", s.auth.HandleGoogleStart)
-		mux.HandleFunc("GET /auth/google/callback", s.auth.HandleGoogleCallback)
-		mux.HandleFunc("GET /auth/logout", s.auth.HandleLogout)
-		mux.HandleFunc("POST /auth/logout", s.auth.HandleLogout)
+		s.auth.RegisterRoutes(mux)
 		return s.auth.Middleware(mux)
 	}
 	return mux

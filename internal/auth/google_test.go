@@ -186,3 +186,140 @@ func TestGoogleOAuthFlowAndMiddleware(t *testing.T) {
 		t.Fatalf("expected redirect to /auth/login on logout, got %d", recLogout.Code)
 	}
 }
+
+func TestMultiProviderOAuthFromEnvAndFlows(t *testing.T) {
+	t.Setenv("GOOGLE_AUTH_ENABLED", "false")
+	t.Setenv("GITHUB_CLIENT_ID", "gh-id")
+	t.Setenv("GITHUB_CLIENT_SECRET", "gh-sec")
+	t.Setenv("YANDEX_CLIENT_ID", "ya-id")
+	t.Setenv("YANDEX_CLIENT_SECRET", "ya-sec")
+	t.Setenv("OAUTH_CLIENT_ID", "oid-id")
+	t.Setenv("OAUTH_CLIENT_SECRET", "oid-sec")
+	t.Setenv("OAUTH_AUTH_URL", "https://auth.example.com/authorize")
+	t.Setenv("OAUTH_TOKEN_URL", "https://auth.example.com/token")
+	t.Setenv("OAUTH_USERINFO_URL", "https://auth.example.com/userinfo")
+	t.Setenv("OAUTH_PROVIDER_NAME", "Keycloak")
+	t.Setenv("AUTH_ALLOWED_EMAILS", "gh@example.com,ya@yandex.ru,oidc@example.com")
+
+	cfg, err := LoadConfigFromEnv()
+	if err != nil || !cfg.Enabled || len(cfg.Providers) != 3 {
+		t.Fatalf("expected 3 providers enabled, got enabled=%v len=%d err=%v", cfg.Enabled, len(cfg.Providers), err)
+	}
+
+	// Override endpoints for mock HTTP testing
+	for i := range cfg.Providers {
+		switch cfg.Providers[i].ID {
+		case "github":
+			cfg.Providers[i].TokenURL = "https://mock.local/gh/token"
+			cfg.Providers[i].UserInfoURL = "https://mock.local/gh/user"
+			cfg.Providers[i].EmailURL = "https://mock.local/gh/emails"
+		case "yandex":
+			cfg.Providers[i].TokenURL = "https://mock.local/ya/token"
+			cfg.Providers[i].UserInfoURL = "https://mock.local/ya/info"
+		case "oauth":
+			cfg.Providers[i].TokenURL = "https://mock.local/oidc/token"
+			cfg.Providers[i].UserInfoURL = "https://mock.local/oidc/userinfo"
+		}
+	}
+
+	cfg.HTTPClient = &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			switch r.URL.Path {
+			case "/gh/token", "/ya/token", "/oidc/token":
+				return &http.Response{
+					StatusCode: 200,
+					Body:       io.NopCloser(strings.NewReader(`{"access_token":"tok-123"}`)),
+					Header:     make(http.Header),
+				}, nil
+			case "/gh/user":
+				return &http.Response{
+					StatusCode: 200,
+					Body:       io.NopCloser(strings.NewReader(`{"login":"octocat","name":"Octo Cat"}`)),
+					Header:     make(http.Header),
+				}, nil
+			case "/gh/emails":
+				return &http.Response{
+					StatusCode: 200,
+					Body:       io.NopCloser(strings.NewReader(`[{"email":"gh@example.com","primary":true,"verified":true}]`)),
+					Header:     make(http.Header),
+				}, nil
+			case "/ya/info":
+				return &http.Response{
+					StatusCode: 200,
+					Body:       io.NopCloser(strings.NewReader(`{"default_email":"ya@yandex.ru","real_name":"Иван Иванов"}`)),
+					Header:     make(http.Header),
+				}, nil
+			case "/oidc/userinfo":
+				return &http.Response{
+					StatusCode: 200,
+					Body:       io.NopCloser(strings.NewReader(`{"email":"oidc@example.com","name":"OIDC User"}`)),
+					Header:     make(http.Header),
+				}, nil
+			default:
+				return &http.Response{StatusCode: 404, Body: io.NopCloser(strings.NewReader(""))}, nil
+			}
+		}),
+	}
+
+	mgr := NewManager(cfg)
+	mux := http.NewServeMux()
+	mgr.RegisterRoutes(mux)
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		u, _ := UserFromContext(r.Context())
+		_, _ = w.Write([]byte("OK:" + u.Email))
+	})
+	handler := mgr.Middleware(mux)
+
+	// Login page lists all 3 providers
+	recLogin := httptest.NewRecorder()
+	handler.ServeHTTP(recLogin, httptest.NewRequest(http.MethodGet, "/auth/login", nil))
+	loginHTML := recLogin.Body.String()
+	for _, want := range []string{"/auth/github/start", "/auth/yandex/start", "/auth/oauth/start", "Keycloak"} {
+		if !strings.Contains(loginHTML, want) {
+			t.Fatalf("expected %q on login page", want)
+		}
+	}
+
+	// Complete start + callback for each provider
+	for _, tc := range []struct {
+		id, email string
+	}{
+		{"github", "gh@example.com"},
+		{"yandex", "ya@yandex.ru"},
+		{"oauth", "oidc@example.com"},
+	} {
+		recStart := httptest.NewRecorder()
+		handler.ServeHTTP(recStart, httptest.NewRequest(http.MethodGet, "/auth/"+tc.id+"/start", nil))
+		if recStart.Code != http.StatusFound {
+			t.Fatalf("%s start status = %d", tc.id, recStart.Code)
+		}
+		loc, _ := url.Parse(recStart.Header().Get("Location"))
+		state := loc.Query().Get("state")
+		var sc *http.Cookie
+		for _, c := range recStart.Result().Cookies() {
+			if c.Name == stateCookieName {
+				sc = c
+			}
+		}
+		cbReq := httptest.NewRequest(http.MethodGet, "/auth/"+tc.id+"/callback?code=c1&state="+url.QueryEscape(state), nil)
+		cbReq.AddCookie(sc)
+		recCB := httptest.NewRecorder()
+		handler.ServeHTTP(recCB, cbReq)
+		if recCB.Code != http.StatusFound {
+			t.Fatalf("%s callback status = %d: %s", tc.id, recCB.Code, recCB.Body.String())
+		}
+		var sess *http.Cookie
+		for _, c := range recCB.Result().Cookies() {
+			if c.Name == sessionCookieName {
+				sess = c
+			}
+		}
+		authed := httptest.NewRequest(http.MethodGet, "/", nil)
+		authed.AddCookie(sess)
+		recOK := httptest.NewRecorder()
+		handler.ServeHTTP(recOK, authed)
+		if !strings.Contains(recOK.Body.String(), "OK:"+tc.email) {
+			t.Fatalf("%s expected OK:%s, got %q", tc.id, tc.email, recOK.Body.String())
+		}
+	}
+}

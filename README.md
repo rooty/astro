@@ -26,8 +26,8 @@
 - **Публичные ссылки и темы:**
   - Генерация публичных read-only ссылок (`/share/{token}`) для просмотра неавторизованными пользователями (с отзывом доступа).
   - Переключатель **Тёмной / Светлой / Классической** темы (включая адаптацию SVG-графиков) с сохранением выбора в браузере (`localStorage`).
-- **Авторизация через Google OAuth2:**
-  - Включается через `.env` / переменные окружения (`GOOGLE_AUTH_ENABLED=true`).
+- **Авторизация через OAuth2 / OIDC (Google, GitHub, Яндекс ID и универсальный OIDC):**
+  - Включается через `.env` / переменные окружения (`GOOGLE_AUTH_ENABLED=true`, `GITHUB_CLIENT_ID`/`SECRET`, `YANDEX_CLIENT_ID`/`SECRET` или `OAUTH_*_URL`). На странице `/auth/login` автоматически отображаются кнопки всех включённых провайдеров.
 - **Персональный астрокалендарь (`/calendar`) и экспорт `.ics`:**
   - Календарь на месяц с фазами Луны, лунными днями, накшатрами, затмениями и личными пиками транзитов для профиля.
   - Элективный подбор Топ-5 лучших дат под задачу (бизнес, старт проекта, любовь, поездки, финансы) и кнопка **«В календарь (.ics)»** для Google/Apple Calendar.
@@ -86,7 +86,10 @@ go run ./cmd/server
 | `GOOGLE_CLIENT_SECRET` | — | OAuth 2.0 Client Secret |
 | `GOOGLE_REDIRECT_URL` | `http://localhost:8080/auth/google/callback` | Callback URL (должен совпадать с настройкой в Google Cloud) |
 | `SESSION_SECRET` | случайный при старте | Секрет для HMAC-подписи cookie-сессии (рекомендуется 32+ байта) |
-| `GOOGLE_ALLOWED_EMAILS` | — | Опциональный белый список email через запятую |
+| `GOOGLE_ALLOWED_EMAILS` / `AUTH_ALLOWED_EMAILS` | — | Опциональный белый список email через запятую (для всех OAuth-провайдеров) |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | — | Опциональный вход через GitHub OAuth2 (`/auth/github/callback`) |
+| `YANDEX_CLIENT_ID` / `YANDEX_CLIENT_SECRET` | — | Опциональный вход через Яндекс ID OAuth2 (`/auth/yandex/callback`) |
+| `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` / `OAUTH_*_URL` | — | Опциональный универсальный OAuth2 / OIDC провайдер (`/auth/oauth/callback`) |
 | `GEMINI_API_KEY` | — | Опциональный ключ Google Gemini для кнопки «AI-разбор» |
 | `OPENAI_API_KEY` | — | Опциональный ключ OpenAI для кнопки «AI-разбор» |
 | `TELEGRAM_BOT_TOKEN` | — | Опциональный токен Telegram-бота (запускает long-polling и `/telegram`) |
