@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"astro-service/internal/algorithms"
 	"astro-service/internal/auth"
@@ -55,6 +56,15 @@ func main() {
 
 	if bot := tgbot.NewFromEnv(); bot != nil {
 		srv.SetTelegramBot(bot)
+		if authMgr.TelegramEnabled() && !strings.Contains(strings.Join(authMgr.ProviderNames(), ","), "Telegram (@") {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if st := bot.CheckStatus(ctx); st.Connected && st.Username != "" {
+					authMgr.SetTelegramBotUsername(st.Username)
+				}
+			}()
+		}
 		go bot.Start(context.Background())
 	} else {
 		log.Printf("Telegram bot disabled (set TELEGRAM_BOT_TOKEN to enable)")

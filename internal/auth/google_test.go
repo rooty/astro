@@ -2,13 +2,19 @@ package auth
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -321,5 +327,89 @@ func TestMultiProviderOAuthFromEnvAndFlows(t *testing.T) {
 		if !strings.Contains(recOK.Body.String(), "OK:"+tc.email) {
 			t.Fatalf("%s expected OK:%s, got %q", tc.id, tc.email, recOK.Body.String())
 		}
+	}
+}
+
+func TestTelegramLoginWidgetAuth(t *testing.T) {
+	t.Setenv("GOOGLE_AUTH_ENABLED", "false")
+	t.Setenv("TELEGRAM_AUTH_ENABLED", "true")
+	t.Setenv("TELEGRAM_BOT_TOKEN", "123456:TEST_BOT_TOKEN")
+	t.Setenv("TELEGRAM_BOT_USERNAME", "wh_radar_bot")
+	t.Setenv("TELEGRAM_ALLOWED_IDS", "9128418133,wh_user")
+
+	cfg, err := LoadConfigFromEnv()
+	if err != nil || !cfg.Enabled || cfg.TelegramBotUsername != "wh_radar_bot" {
+		t.Fatalf("unexpected telegram auth config: %+v err=%v", cfg, err)
+	}
+	mgr := NewManager(cfg)
+	mux := http.NewServeMux()
+	mgr.RegisterRoutes(mux)
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		u, _ := UserFromContext(r.Context())
+		_, _ = w.Write([]byte("TG:" + u.Email + ":" + u.Name))
+	})
+	handler := mgr.Middleware(mux)
+
+	// Login page embeds Telegram Login Widget script
+	recLogin := httptest.NewRecorder()
+	handler.ServeHTTP(recLogin, httptest.NewRequest(http.MethodGet, "/auth/login", nil))
+	if !strings.Contains(recLogin.Body.String(), `data-telegram-login="wh_radar_bot"`) {
+		t.Fatalf("expected telegram widget script on login page")
+	}
+
+	signTG := func(vals url.Values, token string) string {
+		var pairs []string
+		for k, v := range vals {
+			pairs = append(pairs, k+"="+v[0])
+		}
+		sort.Strings(pairs)
+		sk := sha256.Sum256([]byte(token))
+		mac := hmac.New(sha256.New, sk[:])
+		mac.Write([]byte(strings.Join(pairs, "\n")))
+		return hex.EncodeToString(mac.Sum(nil))
+	}
+
+	nowStr := strconv.FormatInt(time.Now().Unix(), 10)
+	q := url.Values{
+		"id":         {"9128418133"},
+		"first_name": {"Vitaliy"},
+		"username":   {"wh_user"},
+		"auth_date":  {nowStr},
+	}
+	q.Set("hash", signTG(q, "123456:TEST_BOT_TOKEN"))
+
+	// Invalid hash rejected with 403
+	badQ := url.Values{}
+	for k, v := range q {
+		badQ[k] = v
+	}
+	badQ.Set("hash", strings.Repeat("0", 64))
+	recBad := httptest.NewRecorder()
+	handler.ServeHTTP(recBad, httptest.NewRequest(http.MethodGet, "/auth/telegram/callback?"+badQ.Encode(), nil))
+	if recBad.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for bad telegram hash, got %d", recBad.Code)
+	}
+
+	// Valid hash succeeds and sets session cookie
+	recOK := httptest.NewRecorder()
+	handler.ServeHTTP(recOK, httptest.NewRequest(http.MethodGet, "/auth/telegram/callback?"+q.Encode(), nil))
+	if recOK.Code != http.StatusFound {
+		t.Fatalf("expected 302 on valid telegram callback, got %d: %s", recOK.Code, recOK.Body.String())
+	}
+	var sess *http.Cookie
+	for _, c := range recOK.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			sess = c
+		}
+	}
+	if sess == nil {
+		t.Fatal("expected session cookie after telegram callback")
+	}
+	authed := httptest.NewRequest(http.MethodGet, "/", nil)
+	authed.AddCookie(sess)
+	recHome := httptest.NewRecorder()
+	handler.ServeHTTP(recHome, authed)
+	if !strings.Contains(recHome.Body.String(), "TG:tg:9128418133@telegram.local:Vitaliy") {
+		t.Fatalf("unexpected authed body: %q", recHome.Body.String())
 	}
 }

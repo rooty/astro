@@ -26,8 +26,8 @@
 - **Публичные ссылки и темы:**
   - Генерация публичных read-only ссылок (`/share/{token}`) для просмотра неавторизованными пользователями (с отзывом доступа).
   - Переключатель **Тёмной / Светлой / Классической** темы (включая адаптацию SVG-графиков) с сохранением выбора в браузере (`localStorage`).
-- **Авторизация через OAuth2 / OIDC (Google, GitHub, Яндекс ID и универсальный OIDC):**
-  - Включается через `.env` / переменные окружения (`GOOGLE_AUTH_ENABLED=true`, `GITHUB_CLIENT_ID`/`SECRET`, `YANDEX_CLIENT_ID`/`SECRET` или `OAUTH_*_URL`). На странице `/auth/login` автоматически отображаются кнопки всех включённых провайдеров.
+- **Авторизация через OAuth2 / OIDC и Telegram Login Widget (Google, GitHub, Яндекс ID, Telegram, OIDC):**
+  - Включается через `.env` (`GOOGLE_AUTH_ENABLED=true`, `GITHUB_CLIENT_ID`/`SECRET`, `YANDEX_CLIENT_ID`/`SECRET`, `TELEGRAM_AUTH_ENABLED=true` + `TELEGRAM_BOT_TOKEN` или `OAUTH_*_URL`). На странице `/auth/login` автоматически отображаются кнопки и виджеты всех включённых провайдеров.
 - **Персональный астрокалендарь (`/calendar`) и экспорт `.ics`:**
   - Календарь на месяц с фазами Луны, лунными днями, накшатрами, затмениями и личными пиками транзитов для профиля.
   - Элективный подбор Топ-5 лучших дат под задачу (бизнес, старт проекта, любовь, поездки, финансы) и кнопка **«В календарь (.ics)»** для Google/Apple Calendar.
@@ -92,7 +92,10 @@ go run ./cmd/server
 | `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` / `OAUTH_*_URL` | — | Опциональный универсальный OAuth2 / OIDC провайдер (`/auth/oauth/callback`) |
 | `GEMINI_API_KEY` | — | Опциональный ключ Google Gemini для кнопки «AI-разбор» |
 | `OPENAI_API_KEY` | — | Опциональный ключ OpenAI для кнопки «AI-разбор» |
-| `TELEGRAM_BOT_TOKEN` | — | Опциональный токен Telegram-бота (запускает long-polling и `/telegram`) |
+| `TELEGRAM_BOT_TOKEN` | — | Опциональный токен Telegram-бота (long-polling, `/telegram` и Telegram Login Widget) |
+| `TELEGRAM_BOT_USERNAME` | из `getMe` | Username бота для Telegram Login Widget (например `wh_radar_bot`) |
+| `TELEGRAM_AUTH_ENABLED` | `false` | Включить вход на сайт через Telegram Login Widget (`/auth/telegram/callback`) |
+| `TELEGRAM_ALLOWED_IDS` | — | Опциональный белый список Telegram ID или username через запятую |
 | `TELEGRAM_CHAT_ID` | — | Опциональный Chat ID получателя по умолчанию для тестовых сообщений |
 
 ---

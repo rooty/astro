@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,15 +55,18 @@ type OAuthProvider struct {
 	Prompt       string
 }
 
-// Config configures optional multi-provider OAuth2 authentication via environment variables.
+// Config configures optional multi-provider OAuth2 and Telegram Login Widget authentication.
 type Config struct {
-	Enabled       bool
-	ClientID      string
-	ClientSecret  string
-	RedirectURL   string
-	SessionSecret []byte
-	AllowedEmails map[string]bool
-	Providers     []OAuthProvider
+	Enabled             bool
+	ClientID            string
+	ClientSecret        string
+	RedirectURL         string
+	SessionSecret       []byte
+	AllowedEmails       map[string]bool
+	Providers           []OAuthProvider
+	TelegramBotToken    string
+	TelegramBotUsername string
+	TelegramAllowedIDs  map[string]bool
 
 	AuthURL     string
 	TokenURL    string
@@ -193,8 +199,31 @@ func LoadConfigFromEnv() (Config, error) {
 		})
 	}
 
-	if len(providers) == 0 {
+	tgExplicit := os.Getenv("TELEGRAM_AUTH_ENABLED")
+	tgToken := strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN"))
+	tgUsername := strings.TrimPrefix(strings.TrimSpace(os.Getenv("TELEGRAM_BOT_USERNAME")), "@")
+	tgEnabled := parseBoolEnv(tgExplicit)
+	if tgEnabled && tgToken == "" {
+		return Config{}, errors.New("TELEGRAM_AUTH_ENABLED is true, but TELEGRAM_BOT_TOKEN is empty")
+	}
+	// If other OAuth providers are enabled and bot token is configured (and TELEGRAM_AUTH_ENABLED != false), enable Telegram widget too
+	if !tgEnabled && tgExplicit == "" && len(providers) > 0 && tgToken != "" && tgUsername != "" {
+		tgEnabled = true
+	}
+
+	if len(providers) == 0 && !tgEnabled {
 		return Config{Enabled: false}, nil
+	}
+
+	var tgAllowed map[string]bool
+	if rawTGAllowed := strings.TrimSpace(os.Getenv("TELEGRAM_ALLOWED_IDS")); rawTGAllowed != "" {
+		tgAllowed = make(map[string]bool)
+		for _, item := range strings.Split(rawTGAllowed, ",") {
+			v := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(item), "@"))
+			if v != "" {
+				tgAllowed[v] = true
+			}
+		}
 	}
 
 	secret := []byte(os.Getenv("SESSION_SECRET"))
@@ -220,7 +249,7 @@ func LoadConfigFromEnv() (Config, error) {
 		}
 	}
 
-	return Config{
+	cfg := Config{
 		Enabled:       true,
 		ClientID:      googleID,
 		ClientSecret:  googleSecret,
@@ -232,7 +261,13 @@ func LoadConfigFromEnv() (Config, error) {
 		TokenURL:      defaultTokenURL,
 		UserInfoURL:   defaultUserURL,
 		HTTPClient:    &http.Client{Timeout: 10 * time.Second},
-	}, nil
+	}
+	if tgEnabled {
+		cfg.TelegramBotToken = tgToken
+		cfg.TelegramBotUsername = tgUsername
+		cfg.TelegramAllowedIDs = tgAllowed
+	}
+	return cfg, nil
 }
 
 func parseBoolEnv(v string) bool {
@@ -301,16 +336,36 @@ func (m *Manager) Providers() []OAuthProvider {
 	return append([]OAuthProvider(nil), m.order...)
 }
 
-// ProviderNames returns the display names of all enabled OAuth2 providers.
+// ProviderNames returns the display names of all enabled auth providers.
 func (m *Manager) ProviderNames() []string {
 	var names []string
 	for _, p := range m.Providers() {
 		names = append(names, p.DisplayName)
 	}
+	if m.TelegramEnabled() {
+		if m.cfg.TelegramBotUsername != "" {
+			names = append(names, "Telegram (@"+m.cfg.TelegramBotUsername+")")
+		} else {
+			names = append(names, "Telegram")
+		}
+	}
 	return names
 }
 
-// RegisterRoutes mounts login, logout, and per-provider OAuth2 start/callback handlers.
+// TelegramEnabled reports whether Telegram Login Widget auth is configured.
+func (m *Manager) TelegramEnabled() bool {
+	return m != nil && m.cfg.Enabled && strings.TrimSpace(m.cfg.TelegramBotToken) != ""
+}
+
+// SetTelegramBotUsername sets the Telegram bot username used by the Login Widget.
+func (m *Manager) SetTelegramBotUsername(username string) {
+	if m == nil {
+		return
+	}
+	m.cfg.TelegramBotUsername = strings.TrimPrefix(strings.TrimSpace(username), "@")
+}
+
+// RegisterRoutes mounts login, logout, and per-provider OAuth2/Telegram handlers.
 func (m *Manager) RegisterRoutes(mux *http.ServeMux) {
 	if m == nil || !m.Enabled() {
 		return
@@ -322,6 +377,9 @@ func (m *Manager) RegisterRoutes(mux *http.ServeMux) {
 		pid := p.ID
 		mux.HandleFunc("GET /auth/"+pid+"/start", m.HandleProviderStart(pid))
 		mux.HandleFunc("GET /auth/"+pid+"/callback", m.HandleProviderCallback(pid))
+	}
+	if m.TelegramEnabled() {
+		mux.HandleFunc("GET /auth/telegram/callback", m.HandleTelegramCallback)
 	}
 }
 
@@ -387,6 +445,14 @@ func (m *Manager) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		btns.WriteString(fmt.Sprintf(`<a class="btn btn-%s" href="/auth/%s/start">%s Войти через %s</a>`,
 			html.EscapeString(p.ID), html.EscapeString(p.ID), icon, html.EscapeString(p.DisplayName)))
+	}
+	if m.TelegramEnabled() {
+		if m.cfg.TelegramBotUsername != "" {
+			btns.WriteString(fmt.Sprintf(`<div class="tg-widget-wrap"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="%s" data-size="large" data-radius="8" data-auth-url="/auth/telegram/callback" data-request-access="write"></script></div>`,
+				html.EscapeString(m.cfg.TelegramBotUsername)))
+		} else {
+			btns.WriteString(`<div style="font-size:0.84rem;color:var(--muted);padding:8px;border:1px dashed var(--border);border-radius:8px;">Для Telegram Login Widget укажите <code>TELEGRAM_BOT_USERNAME</code> в <code>.env</code></div>`)
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = fmt.Fprintf(w, `<!DOCTYPE html>
@@ -541,6 +607,99 @@ func (m *Manager) HandleProviderCallback(providerID string) http.HandlerFunc {
 		})
 		http.Redirect(w, r, "/", http.StatusFound)
 	}
+}
+
+// HandleTelegramCallback verifies Telegram Login Widget payload (HMAC-SHA256) and creates a session.
+func (m *Manager) HandleTelegramCallback(w http.ResponseWriter, r *http.Request) {
+	if !m.TelegramEnabled() {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	q := r.URL.Query()
+	idStr := strings.TrimSpace(q.Get("id"))
+	hashHex := strings.TrimSpace(q.Get("hash"))
+	authDateStr := strings.TrimSpace(q.Get("auth_date"))
+	if idStr == "" || hashHex == "" || authDateStr == "" {
+		http.Error(w, "missing telegram auth parameters", http.StatusBadRequest)
+		return
+	}
+	authDate, err := strconv.ParseInt(authDateStr, 10, 64)
+	if err != nil || time.Now().Unix()-authDate > 86400 || authDate-time.Now().Unix() > 300 {
+		http.Error(w, "telegram auth expired", http.StatusBadRequest)
+		return
+	}
+	if !verifyTelegramWidgetHash(q, m.cfg.TelegramBotToken) {
+		http.Error(w, "invalid telegram auth signature", http.StatusForbidden)
+		return
+	}
+
+	username := strings.TrimPrefix(strings.TrimSpace(q.Get("username")), "@")
+	if len(m.cfg.TelegramAllowedIDs) > 0 {
+		okID := m.cfg.TelegramAllowedIDs[strings.ToLower(idStr)]
+		okUser := username != "" && m.cfg.TelegramAllowedIDs[strings.ToLower(username)]
+		if !okID && !okUser {
+			http.Error(w, "access denied for this telegram account", http.StatusForbidden)
+			return
+		}
+	}
+
+	email := "tg:" + idStr + "@telegram.local"
+	if len(m.cfg.AllowedEmails) > 0 && !m.cfg.AllowedEmails[strings.ToLower(email)] {
+		http.Error(w, "access denied for this email", http.StatusForbidden)
+		return
+	}
+
+	name := strings.TrimSpace(strings.TrimSpace(q.Get("first_name")) + " " + strings.TrimSpace(q.Get("last_name")))
+	if name == "" && username != "" {
+		name = "@" + username
+	}
+	if name == "" {
+		name = "Telegram " + idStr
+	}
+
+	user := User{
+		Email:   email,
+		Name:    name,
+		Picture: strings.TrimSpace(q.Get("photo_url")),
+		Exp:     time.Now().Add(24 * time.Hour).Unix(),
+	}
+	token, err := m.signUser(user)
+	if err != nil {
+		http.Error(w, "failed to create session", http.StatusInternalServerError)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   86400,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+func verifyTelegramWidgetHash(q url.Values, botToken string) bool {
+	gotHex := strings.ToLower(strings.TrimSpace(q.Get("hash")))
+	gotBytes, err := hex.DecodeString(gotHex)
+	if err != nil || len(gotBytes) != sha256.Size {
+		return false
+	}
+	var pairs []string
+	for k, vals := range q {
+		if k == "hash" || len(vals) == 0 {
+			continue
+		}
+		pairs = append(pairs, k+"="+vals[0])
+	}
+	sort.Strings(pairs)
+	dataCheckString := strings.Join(pairs, "\n")
+
+	secretKey := sha256.Sum256([]byte(botToken))
+	mac := hmac.New(sha256.New, secretKey[:])
+	mac.Write([]byte(dataCheckString))
+	expected := mac.Sum(nil)
+	return hmac.Equal(gotBytes, expected)
 }
 
 // HandleLogout clears the session cookie and redirects to login.
