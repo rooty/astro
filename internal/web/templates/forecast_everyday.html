@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Повседневные прогнозы: Сонник, Лунный календарь, Карта дня — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #f87171;
+      --good: #22c55e;
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --danger: #dc2626;
+      --good: #16a34a;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2;
+      --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7;
+      --surface-2: #efe6d5;
+      --border: #d4c4a8;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #9a5b13;
+      --accent-2: #b45309;
+      --danger: #b91c1c;
+      --good: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1240px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+    header h1 { margin: 0 0 6px; font-size: 1.65rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .nav-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .panel, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+    .badge { display: inline-block; background: var(--surface-2); border: 1px solid var(--border); color: var(--accent); padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .badge-good { color: var(--good); border-color: var(--good); }
+    .badge-warn { color: var(--danger); border-color: var(--danger); }
+    .export-link, .btn-secondary {
+      color: var(--accent);
+      background: var(--surface-2);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .export-link.active-nav { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.18); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56,189,248,0.2);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .cal-wrap { overflow-x: auto; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(118px, 1fr)); gap: 8px; }
+    .cal-head { text-align: center; font-size: 0.78rem; font-weight: 700; color: var(--muted); padding: 6px 0; text-transform: uppercase; }
+    .cal-day {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      min-height: 106px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .cal-day.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.2); }
+    .cal-day.good { border-color: var(--good); }
+    .cal-day.tense { border-color: var(--danger); }
+    .card-symbol { font-size: 2.2rem; line-height: 1.1; }
+    .error-box { border-color: var(--danger); color: var(--danger); }
+    .muted { color: var(--muted); }
+    pre.summary-box {
+      white-space: pre-wrap;
+      font-family: inherit;
+      margin: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🌙 Повседневные прогнозы и оракулы</h1>
+        <p>Лунный календарь красоты, здоровья и сада, Карта дня и AI-сонник на каждый день.</p>
+      </div>
+      <div class="nav-bar">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
+        <a class="export-link" href="/divination">🃏 Гадания</a>
+        <a class="export-link" href="/forecasts/periodic">📆 Периоды</a>
+        <a class="export-link" href="/forecasts/eastern">🐉 Восток</a>
+        <a class="export-link active-nav" href="/forecasts/everyday">🌙 Повседневное</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    {{if .Error}}
+      <div class="panel error-box">⚠️ {{.Error}}</div>
+    {{end}}
+
+    <div class="tabs">
+      <button type="button" class="tab-btn {{if eq .ActiveTab "lunar"}}active{{end}}" data-tab="lunar">🌿 Лунный календарь</button>
+      <button type="button" class="tab-btn {{if eq .ActiveTab "card"}}active{{end}}" data-tab="card">🃏 Карта дня</button>
+      <button type="button" class="tab-btn {{if eq .ActiveTab "dream"}}active{{end}}" data-tab="dream">💭 Сонник</button>
+    </div>
+
+    <!-- TAB 1: LUNAR BEAUTY / HEALTH / GARDEN CALENDAR -->
+    <section id="tab-lunar" class="tab-pane {{if eq .ActiveTab "lunar"}}active{{end}}">
+      <div class="panel">
+        <form method="GET" action="/forecasts/everyday" class="grid-form">
+          <input type="hidden" name="tab" value="lunar" />
+          <input type="hidden" name="system" value="{{.CardSystem}}" />
+          <input type="hidden" name="mode" value="{{.CardMode}}" />
+          <div>
+            <label for="lunar-date">Дата прогноза</label>
+            <input id="lunar-date" type="date" name="date" value="{{.Date}}" />
+          </div>
+          <div>
+            <button type="submit" class="btn-primary">Показать день и месяц</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <a class="export-link" href="/forecasts/everyday?date={{.PrevMonthDate}}&tab=lunar">← Пред. месяц</a>
+            <a class="export-link" href="/forecasts/everyday?date={{.NextMonthDate}}&tab=lunar">След. месяц →</a>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;font-size:1.25rem;">{{.Forecast.LunarDay.Date}} ({{.Forecast.LunarDay.WeekdayName}}) — {{.Forecast.LunarDay.LunarDay}}-й лунный день</h2>
+            <div class="muted" style="font-size:0.9rem;">
+              {{.Forecast.LunarDay.MoonPhase}} · Луна в знаке {{.Forecast.LunarDay.MoonSignSymbol}} {{.Forecast.LunarDay.MoonSign}} ({{.Forecast.LunarDay.MoonElement}}) · Накшатра {{.Forecast.LunarDay.Nakshatra}} (пада {{.Forecast.LunarDay.NakshatraPada}}, управитель {{.Forecast.LunarDay.NakshatraLord}})
+            </div>
+          </div>
+          <span class="badge {{if eq .Forecast.LunarDay.OverallTone "Благоприятный"}}badge-good{{else if eq .Forecast.LunarDay.OverallTone "Деликатный"}}badge-warn{{end}}">
+            Фон дня: {{.Forecast.LunarDay.OverallTone}}
+          </span>
+        </div>
+
+        <div class="grid">
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>✂️ Стрижка и волосы</strong>
+              <span class="badge">{{.Forecast.LunarDay.HaircutScore}} / 5</span>
+            </div>
+            <p style="margin:0;font-size:0.9rem;">{{.Forecast.LunarDay.HaircutAdvice}}</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>✨ Уход за кожей</strong>
+              <span class="badge">{{.Forecast.LunarDay.SkincareScore}} / 5</span>
+            </div>
+            <p style="margin:0;font-size:0.9rem;">{{.Forecast.LunarDay.SkincareAdvice}}</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>💚 Здоровье и детокс</strong>
+              <span class="badge">{{.Forecast.LunarDay.HealthScore}} / 5</span>
+            </div>
+            <p style="margin:0;font-size:0.9rem;">{{.Forecast.LunarDay.HealthAdvice}}</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>🌱 Сад и посадки</strong>
+              <span class="badge">{{.Forecast.LunarDay.GardenScore}} / 5</span>
+            </div>
+            <p style="margin:0;font-size:0.9rem;">{{.Forecast.LunarDay.GardenAdvice}}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h3 style="margin:0;">{{.Forecast.LunarMonth.MonthName}} {{.Forecast.LunarMonth.Year}} — лунная сетка</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.82rem;">
+            <span class="badge">✂️ Стрижка: {{range $i, $d := .Forecast.LunarMonth.BestHaircutDays}}{{if $i}}, {{end}}{{$d}}{{end}}</span>
+            <span class="badge">🌱 Сад: {{range $i, $d := .Forecast.LunarMonth.BestGardenDays}}{{if $i}}, {{end}}{{$d}}{{end}}</span>
+            <span class="badge">💧 Детокс: {{range $i, $d := .Forecast.LunarMonth.BestDetoxDays}}{{if $i}}, {{end}}{{$d}}{{end}}</span>
+          </div>
+        </div>
+        <div class="cal-wrap">
+          <div class="cal-grid">
+            <div class="cal-head">Пн</div>
+            <div class="cal-head">Вт</div>
+            <div class="cal-head">Ср</div>
+            <div class="cal-head">Чт</div>
+            <div class="cal-head">Пт</div>
+            <div class="cal-head">Сб</div>
+            <div class="cal-head">Вс</div>
+            {{range .LeadingBlanks}}
+              <div class="cal-day" style="opacity:0.25;"></div>
+            {{end}}
+            {{range .Forecast.LunarMonth.Days}}
+              <a href="/forecasts/everyday?date={{.Date}}&tab=lunar"
+                 class="cal-day {{if eq .Date $.Date}}selected{{end}} {{if eq .OverallTone "Благоприятный"}}good{{else if eq .OverallTone "Деликатный"}}tense{{end}}">
+                <div style="display:flex;justify-content:space-between;font-weight:700;">
+                  <span>{{.Day}}</span>
+                  <span>{{.MoonSignSymbol}}</span>
+                </div>
+                <div class="muted">{{.LunarDay}} л.д. · {{.MoonPhase}}</div>
+                <div>✂️ {{.HaircutScore}}/5 · ✨ {{.SkincareScore}}/5</div>
+                <div>💚 {{.HealthScore}}/5 · 🌱 {{.GardenScore}}/5</div>
+              </a>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CARD OF THE DAY -->
+    <section id="tab-card" class="tab-pane {{if eq .ActiveTab "card"}}active{{end}}">
+      <div class="panel">
+        <div class="grid-form">
+          <div>
+            <label for="card-date">Дата</label>
+            <input id="card-date" type="date" value="{{.Date}}" />
+          </div>
+          <div>
+            <label for="card-system">Система</label>
+            <select id="card-system">
+              <option value="tarot" {{if eq .CardSystem "tarot"}}selected{{end}}>🃏 Таро (Карта дня)</option>
+              <option value="runes" {{if eq .CardSystem "runes"}}selected{{end}}>🪨 Руны (Руна Одина)</option>
+              <option value="lenormand" {{if eq .CardSystem "lenormand"}}selected{{end}}>🦢 Ленорман</option>
+            </select>
+          </div>
+          <div>
+            <label for="card-mode">Режим</label>
+            <select id="card-mode">
+              <option value="daily" {{if eq .CardMode "daily"}}selected{{end}}>Единая карта дня</option>
+              <option value="live" {{if eq .CardMode "live"}}selected{{end}}>Свежая вытяжка</option>
+            </select>
+          </div>
+          <div>
+            <label for="card-question">Вопрос (необязательно)</label>
+            <input id="card-question" type="text" value="{{.Question}}" placeholder="На что обратить внимание сегодня?" />
+          </div>
+          <div>
+            <button id="draw-card-btn" type="button" class="btn-primary" style="width:100%;">Вытянуть карту</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="card-result-panel" class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div class="card-symbol" id="card-symbol">{{.Forecast.CardOfDay.Card.Symbol}}</div>
+            <div>
+              <h2 id="card-title" style="margin:0;font-size:1.3rem;">{{.Forecast.CardOfDay.Card.Name}}{{if .Forecast.CardOfDay.Card.Reversed}} (перевёрнутая){{end}}</h2>
+              <div id="card-meta" class="muted" style="font-size:0.88rem;">
+                {{.Forecast.CardOfDay.SystemName}} · {{.Forecast.CardOfDay.Date}} · Луна: {{.Forecast.CardOfDay.Sky.LunarDay}}-й л.д., {{.Forecast.CardOfDay.Sky.MoonSign}}
+              </div>
+            </div>
+          </div>
+          <span id="card-keywords" class="badge">{{.Forecast.CardOfDay.Card.Keywords}}</span>
+        </div>
+        <p id="card-meaning" style="margin:0 0 10px;"><strong>Значение:</strong> {{.Forecast.CardOfDay.Card.Meaning}}</p>
+        <p id="card-advice" style="margin:0 0 12px;"><strong>Совет дня:</strong> {{.Forecast.CardOfDay.Card.Advice}}</p>
+        <pre id="card-synthesis" class="summary-box">{{.Forecast.CardOfDay.Synthesis}}</pre>
+      </div>
+    </section>
+
+    <!-- TAB 3: DREAM INTERPRETER -->
+    <section id="tab-dream" class="tab-pane {{if eq .ActiveTab "dream"}}active{{end}}">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <h2 style="margin:0;font-size:1.2rem;">💭 Толкователь снов</h2>
+          <span class="badge">{{if .AIConfigured}}AI-синтез подключён{{else}}Детерминированный словарь архетипов{{end}}</span>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="dream-text">Опишите ваш сон</label>
+          <textarea id="dream-text" placeholder="Например: Мне приснилось, что я лечу над спокойным морем и нахожу золотой ключ у старого дома..."></textarea>
+        </div>
+        <div class="grid-form">
+          <div>
+            <label for="dream-mood">Настроение сна</label>
+            <select id="dream-mood">
+              <option value="">Не указано</option>
+              <option value="спокойный">Спокойный / светлый</option>
+              <option value="вдохновляющий">Вдохновляющий</option>
+              <option value="тревожный">Тревожный</option>
+              <option value="странный">Странный / мистический</option>
+            </select>
+          </div>
+          <div>
+            <label for="dream-date">Дата сна</label>
+            <input id="dream-date" type="date" value="{{.Date}}" />
+          </div>
+          <div>
+            <label for="dream-ai">Глубокий AI-разбор</label>
+            <select id="dream-ai">
+              <option value="true" {{if .AIConfigured}}selected{{end}}>Использовать AI (если настроен)</option>
+              <option value="false" {{if not .AIConfigured}}selected{{end}}>Только словарь символов</option>
+            </select>
+          </div>
+          <div>
+            <button id="dream-submit-btn" type="button" class="btn-primary" style="width:100%;">Истолковать сон</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dream-result" class="panel" style="display:none;"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      // Theme toggle
+      const btn = document.getElementById('theme-toggle');
+      const themes = ['dark', 'light', 'classic'];
+      const labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function syncTheme() {
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        btn.textContent = labels[cur] || labels.dark;
+      }
+      syncTheme();
+      btn.addEventListener('click', function () {
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = themes[(themes.indexOf(cur) + 1) % themes.length];
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('astro_theme', next); } catch (e) {}
+        syncTheme();
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+          const target = tabBtn.getAttribute('data-tab');
+          document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+          document.querySelectorAll('.tab-pane').forEach(function (p) { p.classList.remove('active'); });
+          tabBtn.classList.add('active');
+          const pane = document.getElementById('tab-' + target);
+          if (pane) pane.classList.add('active');
+        });
+      });
+
+      // Card of the Day API
+      const drawBtn = document.getElementById('draw-card-btn');
+      if (drawBtn) {
+        drawBtn.addEventListener('click', async function () {
+          drawBtn.disabled = true;
+          drawBtn.textContent = 'Тянем карту...';
+          try {
+            const resp = await fetch('/api/forecasts/everyday', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                date: document.getElementById('card-date').value,
+                card_system: document.getElementById('card-system').value,
+                card_mode: document.getElementById('card-mode').value,
+                question: document.getElementById('card-question').value
+              })
+            });
+            if (!resp.ok) {
+              throw new Error(await resp.text());
+            }
+            const data = await resp.json();
+            const c = data.card_of_day;
+            document.getElementById('card-symbol').textContent = c.card.symbol || '🃏';
+            document.getElementById('card-title').textContent = c.card.name + (c.card.reversed ? ' (перевёрнутая)' : '');
+            document.getElementById('card-meta').textContent = c.system_name + ' · ' + c.date + ' · Луна: ' + c.sky.lunar_day + '-й л.д., ' + c.sky.moon_sign;
+            document.getElementById('card-keywords').textContent = c.card.keywords || '';
+            document.getElementById('card-meaning').innerHTML = '<strong>Значение:</strong> ' + escapeHtml(c.card.meaning || '');
+            document.getElementById('card-advice').innerHTML = '<strong>Совет дня:</strong> ' + escapeHtml(c.card.advice || '');
+            document.getElementById('card-synthesis').textContent = c.synthesis || '';
+          } catch (err) {
+            alert('Ошибка: ' + err.message);
+          } finally {
+            drawBtn.disabled = false;
+            drawBtn.textContent = 'Вытянуть карту';
+          }
+        });
+      }
+
+      // Dream Interpreter API
+      const dreamBtn = document.getElementById('dream-submit-btn');
+      if (dreamBtn) {
+        dreamBtn.addEventListener('click', async function () {
+          const text = document.getElementById('dream-text').value.trim();
+          if (!text) {
+            alert('Пожалуйста, опишите ваш сон.');
+            return;
+          }
+          dreamBtn.disabled = true;
+          dreamBtn.textContent = 'Анализируем...';
+          const out = document.getElementById('dream-result');
+          try {
+            const resp = await fetch('/api/forecasts/dream', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: text,
+                mood: document.getElementById('dream-mood').value,
+                date: document.getElementById('dream-date').value,
+                use_ai: document.getElementById('dream-ai').value === 'true'
+              })
+            });
+            if (!resp.ok) {
+              throw new Error(await resp.text());
+            }
+            const res = await resp.json();
+            let symbolsHtml = '<div class="grid" style="margin:12px 0;">';
+            (res.matched_symbols || []).forEach(function (s) {
+              symbolsHtml += '<div class="card" style="margin-bottom:0;">' +
+                '<div style="font-weight:700;margin-bottom:4px;">' + escapeHtml(s.icon + ' ' + s.title) + '</div>' +
+                '<div class="badge" style="margin-bottom:8px;">' + escapeHtml(s.archetype) + '</div>' +
+                '<p style="margin:0 0 6px;font-size:0.88rem;">' + escapeHtml(s.meaning) + '</p>' +
+                '<p class="muted" style="margin:0;font-size:0.84rem;">Совет: ' + escapeHtml(s.advice) + '</p>' +
+              '</div>';
+            });
+            symbolsHtml += '</div>';
+
+            let aiHtml = '';
+            if (res.ai_used && res.ai_synthesis) {
+              aiHtml = '<h3 style="margin:14px 0 8px;">✨ AI-синтез сновидения</h3><pre class="summary-box">' + escapeHtml(res.ai_synthesis) + '</pre>';
+            }
+
+            out.style.display = 'block';
+            out.innerHTML =
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+                '<h3 style="margin:0;">Разбор сна (' + escapeHtml(res.date) + ')</h3>' +
+                '<span class="badge">' + escapeHtml(res.dominant_archetype) + '</span>' +
+              '</div>' +
+              '<p class="muted" style="margin:0 0 10px;">' + escapeHtml(res.moon_context) + '</p>' +
+              symbolsHtml +
+              '<h3 style="margin:12px 0 8px;">📖 Сводный разбор</h3>' +
+              '<pre class="summary-box">' + escapeHtml(res.deterministic_summary) + '</pre>' +
+              aiHtml;
+          } catch (err) {
+            out.style.display = 'block';
+            out.innerHTML = '<div class="error-box">Ошибка толкования: ' + escapeHtml(err.message) + '</div>';
+          } finally {
+            dreamBtn.disabled = false;
+            dreamBtn.textContent = 'Истолковать сон';
+          }
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+    })();
+  </script>
+</body>
+</html>

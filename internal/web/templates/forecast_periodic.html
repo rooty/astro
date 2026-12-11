@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Периодические прогнозы: День, Неделя, Месяц, Соляр, Биоритмы — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #f87171;
+      --success: #34d399;
+      --table-stripe: rgba(30, 41, 59, 0.45);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --danger: #dc2626;
+      --success: #059669;
+      --table-stripe: #f1f5f9;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2;
+      --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7;
+      --surface-2: #efe6d5;
+      --border: #d4c4a8;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #9a5b13;
+      --accent-2: #b45309;
+      --danger: #b91c1c;
+      --success: #15803d;
+      --table-stripe: #f5ecdc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.65rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .panel, .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 20px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .badge {
+      display: inline-block; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+    }
+    .badge.ok { color: var(--success); }
+    .badge.warn { color: var(--danger); }
+    .export-link, .btn-secondary {
+      color: var(--accent); background: var(--surface-2); text-decoration: none;
+      font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 8px; cursor: pointer; display: inline-block;
+    }
+    .export-link.active-nav { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.2); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0f172a; border: none; border-radius: 8px; padding: 10px 20px;
+      font-weight: 700; font-size: 0.95rem; cursor: pointer;
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], input[type="date"], select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); padding: 9px 11px; font-size: 0.93rem;
+    }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 15px; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    }
+    .tab-btn.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.2); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    thead th { background: var(--surface-2); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    tbody tr:nth-child(even) { background: var(--table-stripe); }
+    .error-box { background: rgba(248, 113, 113, 0.14); border: 1px solid var(--danger); color: var(--danger); padding: 12px; border-radius: 10px; margin-bottom: 16px; }
+    .notice-box { background: rgba(56, 189, 248, 0.12); border: 1px solid var(--accent); color: var(--accent); padding: 12px; border-radius: 10px; margin-bottom: 16px; }
+    .bio-bar-track {
+      width: 100%; height: 10px; background: var(--surface-2); border-radius: 999px;
+      border: 1px solid var(--border); overflow: hidden; margin: 8px 0;
+    }
+    .bio-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .bio-bar-fill.neg { background: linear-gradient(90deg, var(--danger), #fb923c); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🗓️ Периодические прогнозы</h1>
+        <p>Персональные транзиты на день, неделю и месяц, годовой Соляр и 4 цикла биоритмов.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
+        <a class="export-link" href="/divination">🃏 Гадания</a>
+        <a class="export-link active-nav" href="/forecasts/periodic">🗓️ Периодика</a>
+        <a class="export-link" href="/forecasts/eastern">🧭 Восток и числа</a>
+        <a class="export-link" href="/forecasts/everyday">🌙 На каждый день</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    <div class="panel">
+      <form method="GET" action="/forecasts/periodic">
+        <div class="grid-form">
+          {{if .Profiles}}
+          <div>
+            <label for="profile_id">Сохранённый профиль</label>
+            <select id="profile_id" name="profile_id">
+              <option value="">— Ввести дату вручную —</option>
+              {{range .Profiles}}
+                <option value="{{.ID}}" {{if eq $.ProfileID .ID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </div>
+          {{end}}
+          <div>
+            <label for="birth_date">Дата и время рождения</label>
+            <input id="birth_date" name="birth_date" type="text" value="{{.BirthDate}}" placeholder="1992-07-14 09:30" />
+          </div>
+          <div>
+            <label for="target_date">Целевая дата</label>
+            <input id="target_date" name="target_date" type="text" value="{{.TargetDate}}" placeholder="2026-04-15" />
+          </div>
+          <div>
+            <label for="tz">Часовой пояс</label>
+            <input id="tz" name="tz" type="text" value="{{.Timezone}}" placeholder="UTC или Europe/Moscow" />
+          </div>
+          <div>
+            <label for="lat">Широта</label>
+            <input id="lat" name="lat" type="text" value="{{.Lat}}" />
+          </div>
+          <div>
+            <label for="lon">Долгота</label>
+            <input id="lon" name="lon" type="text" value="{{.Lon}}" />
+          </div>
+        </div>
+        <input type="hidden" id="active_tab_input" name="tab" value="{{.ActiveTab}}" />
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button class="btn-primary" type="submit">Рассчитать прогноз</button>
+          {{if .IsDefaultDemo}}
+            <span style="font-size:0.84rem;color:var(--muted);">Показан пример для даты 1992-07-14 09:30. Введите свою дату рождения выше.</span>
+          {{end}}
+        </div>
+      </form>
+    </div>
+
+    {{if .Error}}
+      <div class="error-box">{{.Error}}</div>
+    {{end}}
+
+    {{if .Report}}
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn {{if eq .ActiveTab "day"}}active{{end}}" data-tab="day">☀️ День</button>
+        <button type="button" class="tab-btn {{if eq .ActiveTab "week"}}active{{end}}" data-tab="week">📆 Неделя</button>
+        <button type="button" class="tab-btn {{if eq .ActiveTab "month"}}active{{end}}" data-tab="month">🗓️ Месяц</button>
+        <button type="button" class="tab-btn {{if eq .ActiveTab "solar_return"}}active{{end}}" data-tab="solar_return">🎂 Соляр</button>
+        <button type="button" class="tab-btn {{if eq .ActiveTab "biorhythms"}}active{{end}}" data-tab="biorhythms">📈 Биоритмы</button>
+      </div>
+
+      <section class="tab-pane {{if eq .ActiveTab "day"}}active{{end}}" data-pane="day">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <h2 style="margin:0;font-size:1.25rem;">Прогноз на {{.Report.Daily.Date}} ({{.Report.Daily.Weekday}})</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <span class="badge">Индекс {{.Report.Daily.OverallScore}}%</span>
+              <span class="badge">Любовь {{.Report.Daily.LoveScore}}%</span>
+              <span class="badge">Дела {{.Report.Daily.WorkScore}}%</span>
+              <span class="badge">Энергия {{.Report.Daily.EnergyScore}}%</span>
+            </div>
+          </div>
+          <p style="margin:0 0 8px;"><strong>Фон дня:</strong> {{.Report.Daily.Mood}}. {{.Report.Daily.Summary}}</p>
+          <p style="margin:0 0 12px;color:var(--muted);"><strong>Совет:</strong> {{.Report.Daily.Advice}}</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <span class="badge">☉ Солнце: {{.Report.Daily.TransitSun}}</span>
+            <span class="badge">☽ Луна: {{.Report.Daily.TransitMoon}}</span>
+          </div>
+        </div>
+
+        {{if .Report.Daily.Aspects}}
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1.05rem;">Ключевые транзиты к натальной карте</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Транзит</th><th>Аспект</th><th>Натал</th><th>Орбис</th><th>Характер</th><th>Описание</th></tr>
+              </thead>
+              <tbody>
+                {{range .Report.Daily.Aspects}}
+                <tr>
+                  <td>{{.TransitSymbol}} {{.TransitBody}}</td>
+                  <td>{{.AspectSymbol}} {{.AspectName}}</td>
+                  <td>{{.NatalSymbol}} {{.NatalBody}}</td>
+                  <td>{{printf "%.2f°" .Orb}}</td>
+                  <td>{{if .Harmonious}}<span class="badge ok">Гармоничный</span>{{else}}<span class="badge warn">Напряжённый</span>{{end}}</td>
+                  <td>{{.Description}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {{end}}
+      </section>
+
+      <section class="tab-pane {{if eq .ActiveTab "week"}}active{{end}}" data-pane="week">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <h2 style="margin:0;font-size:1.25rem;">Неделя: {{.Report.Weekly.StartDate}} — {{.Report.Weekly.EndDate}}</h2>
+            <span class="badge">Средний индекс {{.Report.Weekly.AverageScore}}%</span>
+          </div>
+          <p style="margin:0 0 10px;">{{.Report.Weekly.Summary}}</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <span class="badge ok">Лучший день: {{.Report.Weekly.BestDay}}</span>
+            <span class="badge warn">Осторожный день: {{.Report.Weekly.CautionDay}}</span>
+          </div>
+        </div>
+        <div class="grid">
+          {{range .Report.Weekly.Days}}
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>{{.Date}} ({{.Weekday}})</strong>
+              <span class="badge">{{.OverallScore}}%</span>
+            </div>
+            <div style="font-size:0.88rem;margin-bottom:4px;">☽ Луна: {{.TransitMoon}}</div>
+            <div style="font-size:0.88rem;color:var(--muted);margin-bottom:4px;">{{.Mood}}</div>
+            <div style="font-size:0.84rem;color:var(--accent);">Аспект: {{.KeyAspect}}</div>
+          </div>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="tab-pane {{if eq .ActiveTab "month"}}active{{end}}" data-pane="month">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <h2 style="margin:0;font-size:1.25rem;">Месяц: {{.Report.Monthly.MonthLabel}}</h2>
+            <span class="badge">Индекс месяца {{.Report.Monthly.AverageScore}}%</span>
+          </div>
+          <p style="margin:0 0 12px;">{{.Report.Monthly.Summary}}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <strong style="font-size:0.88rem;">Пиковые дни:</strong>
+            {{range .Report.Monthly.PeakDates}}<span class="badge ok">{{.}}</span>{{end}}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:0.88rem;">Напряжённые дни:</strong>
+            {{range .Report.Monthly.CautionDates}}<span class="badge warn">{{.}}</span>{{end}}
+          </div>
+        </div>
+        <div class="grid">
+          {{range .Report.Monthly.Weeks}}
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong>{{.Label}}</strong>
+              <span class="badge">{{.AverageScore}}%</span>
+            </div>
+            <div style="font-size:0.83rem;color:var(--muted);margin-bottom:6px;">{{.DateRange}}</div>
+            <div style="font-size:0.9rem;margin-bottom:6px;">{{.Focus}}</div>
+            <div style="font-size:0.84rem;color:var(--accent);">Ключевой транзит: {{.KeyTransit}}</div>
+          </div>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="tab-pane {{if eq .ActiveTab "solar_return"}}active{{end}}" data-pane="solar_return">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <h2 style="margin:0;font-size:1.25rem;">Соляр {{.Report.SolarReturn.Year}} года ({{.Report.SolarReturn.Age}} лет)</h2>
+            <span class="badge">{{.Report.SolarReturn.ExactUTC}}</span>
+          </div>
+          <p style="margin:0 0 8px;"><strong>Тема года:</strong> {{.Report.SolarReturn.Theme}}</p>
+          <p style="margin:0 0 12px;color:var(--muted);">{{.Report.SolarReturn.Summary}}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="badge">☉ Натальное Солнце: {{.Report.SolarReturn.NatalSun}}</span>
+            <span class="badge">☽ Луна Соляра: {{.Report.SolarReturn.SolarMoon}}</span>
+            {{if .Report.SolarReturn.Ascendant}}<span class="badge">ASC Соляра: {{.Report.SolarReturn.Ascendant}}</span>{{end}}
+          </div>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1.05rem;">Положения планет в карте Соляра</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Планета</th><th>Знак</th><th>Градус</th></tr>
+              </thead>
+              <tbody>
+                {{range .Report.SolarReturn.Planets}}
+                <tr>
+                  <td>{{.Symbol}} {{.Name}}</td>
+                  <td>{{.Sign}}</td>
+                  <td>{{printf "%.2f°" .Degree}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-pane {{if eq .ActiveTab "biorhythms"}}active{{end}}" data-pane="biorhythms">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+            <h2 style="margin:0;font-size:1.25rem;">Биоритмы на {{.Report.Biorhythms.TargetDate}}</h2>
+            <span class="badge">Дней от рождения: {{.Report.Biorhythms.DaysLived}} | Индекс {{printf "%+.1f%%" .Report.Biorhythms.Composite}}</span>
+          </div>
+          <p style="margin:0;">{{.Report.Biorhythms.Summary}}</p>
+        </div>
+        <div class="grid">
+          {{range .Report.Biorhythms.Cycles}}
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>{{.Name}} ({{.PeriodDays}} дн.)</strong>
+              <span class="badge {{if .IsCritical}}warn{{end}}">{{printf "%+.1f%%" .Percent}}</span>
+            </div>
+            <div style="font-size:0.84rem;color:var(--muted);margin-top:4px;">Фаза: {{.Phase}}</div>
+            <div class="bio-bar-track">
+              <div class="bio-bar-fill {{if lt .Percent 0.0}}neg{{end}}" style="width:{{printf "%.0f" .AbsPercent}}%;"></div>
+            </div>
+            <div style="font-size:0.86rem;">{{.Advice}}</div>
+          </div>
+          {{end}}
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1.05rem;">Динамика на 7 дней</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Дата</th><th>Физический (23)</th><th>Эмоциональный (28)</th><th>Интеллектуальный (33)</th><th>Интуитивный (38)</th></tr>
+              </thead>
+              <tbody>
+                {{range .Report.Biorhythms.Trend}}
+                <tr>
+                  <td>{{.Date}}</td>
+                  <td>{{printf "%+.1f%%" .Physical}}</td>
+                  <td>{{printf "%+.1f%%" .Emotional}}</td>
+                  <td>{{printf "%+.1f%%" .Intellectual}}</td>
+                  <td>{{printf "%+.1f%%" .Intuitive}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    {{end}}
+  </div>
+
+  <script>
+    (function () {
+      var b = document.getElementById('theme-toggle');
+      var themes = ['dark', 'light', 'classic'];
+      var labels = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function syncTheme() {
+        var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        b.textContent = labels[cur] || labels.dark;
+      }
+      syncTheme();
+      b.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        var next = themes[(themes.indexOf(cur) + 1) % themes.length];
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('astro_theme', next); } catch (e) {}
+        syncTheme();
+      });
+
+      var tabBtns = document.querySelectorAll('.tab-btn[data-tab]');
+      var tabPanes = document.querySelectorAll('.tab-pane[data-pane]');
+      var hiddenInput = document.getElementById('active_tab_input');
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-tab');
+          tabBtns.forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-tab') === target); });
+          tabPanes.forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-pane') === target); });
+          if (hiddenInput) hiddenInput.value = target;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

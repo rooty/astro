@@ -105,6 +105,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/profiles", s.handleAPIProfiles)
 	mux.HandleFunc("POST /api/profiles", s.handleAPICreateProfile)
 	mux.HandleFunc("POST /api/generate", s.handleAPIGenerate)
+	s.registerPeriodicForecastRoutes(mux)
+	s.registerEasternForecastRoutes(mux)
+	s.registerEverydayForecastRoutes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))

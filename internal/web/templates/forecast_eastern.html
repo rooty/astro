@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Восточный и нумерологический прогноз — Astro Service</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('astro_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-grad: radial-gradient(circle at top, #0f172a 0%, #020617 70%);
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --table-stripe: rgba(30, 41, 59, 0.45);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-grad: radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 70%);
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --good: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --table-stripe: #f1f5f9;
+    }
+    :root[data-theme="classic"] {
+      --bg: #f6efe2;
+      --bg-grad: radial-gradient(circle at top, #fdf8ee 0%, #efe4cf 75%);
+      --surface: #fffdf7;
+      --surface-2: #efe6d5;
+      --border: #d4c4a8;
+      --text: #2c2216;
+      --muted: #6b5842;
+      --accent: #9a5b13;
+      --accent-2: #b45309;
+      --good: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --table-stripe: #f5ecdc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.7rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .panel, .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 20px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .badge {
+      display: inline-block; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    }
+    .badge-good { color: var(--good); }
+    .badge-warn { color: var(--warn); }
+    .badge-danger { color: var(--danger); }
+    .export-link, .btn-secondary {
+      color: var(--accent); background: var(--surface-2); text-decoration: none;
+      font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 8px; cursor: pointer; display: inline-block;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0f172a; border: none; border-radius: 8px; padding: 10px 20px;
+      font-weight: 700; font-size: 0.95rem; cursor: pointer;
+    }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 14px; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    }
+    .tab-btn.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.2); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], input[type="date"], select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); padding: 9px 11px; font-size: 0.93rem;
+    }
+    .check-item {
+      display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2);
+      border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.86rem; cursor: pointer;
+    }
+    .big-num { font-size: 2.1rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+    .loshu-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr));
+      gap: 12px; margin-top: 12px;
+    }
+    @media (max-width: 700px) { .loshu-grid { grid-template-columns: 1fr; } }
+    .loshu-cell {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .loshu-cell.good { border-color: rgba(52, 211, 153, 0.5); }
+    .loshu-cell.caution { border-color: rgba(248, 113, 113, 0.5); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    thead th { background: var(--surface-2); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    tbody tr:nth-child(even) { background: var(--table-stripe); }
+    .error-box { background: rgba(248, 113, 113, 0.14); border: 1px solid var(--danger); color: var(--danger); padding: 12px; border-radius: 10px; margin-bottom: 16px; }
+    .active-row { background: rgba(56, 189, 248, 0.1) !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🧭 Восточный и нумерологический прогноз</h1>
+        <p>Персональные циклы (Год, Месяц, День, Пинаклы), Ба-Цзы, Летящие звёзды Ло Шу и Ци Мэнь Дунь Цзя.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="badge">{{.Version}}</span>
+        <a class="export-link" href="/">← Астрология</a>
+        <a class="export-link" href="/calendar">📅 Календарь</a>
+        <a class="export-link" href="/divination">🃏 Гадания</a>
+        <a class="export-link" href="/forecasts/periodic">⏳ Периодический</a>
+        <a class="export-link" href="/forecasts/eastern">🧭 Восточный</a>
+        <a class="export-link" href="/forecasts/everyday">✨ На каждый день</a>
+        <button id="theme-toggle" class="btn-secondary" type="button">🌙 Тёмная</button>
+      </div>
+    </header>
+
+    <div class="panel">
+      <form method="GET" action="/forecasts/eastern">
+        <div class="grid-form">
+          {{if .Profiles}}
+          <div>
+            <label for="profile_id">Профиль</label>
+            <select id="profile_id" name="profile_id">
+              <option value="">— Вручную —</option>
+              {{range .Profiles}}
+                <option value="{{.ID}}" {{if eq $.ProfileID .ID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </div>
+          {{end}}
+          <div>
+            <label for="birth_date">Дата и время рождения</label>
+            <input id="birth_date" name="birth_date" type="text" value="{{.BirthDate}}" placeholder="1992-07-14 09:30" />
+          </div>
+          <div>
+            <label for="target_date">Дата прогноза</label>
+            <input id="target_date" name="target_date" type="date" value="{{.TargetDate}}" />
+          </div>
+          <div>
+            <label for="timezone">Часовой пояс</label>
+            <input id="timezone" name="timezone" type="text" value="{{.Timezone}}" placeholder="UTC или Europe/Moscow" />
+          </div>
+          <div>
+            <label for="person_name">Имя (для числа имени)</label>
+            <input id="person_name" name="person_name" type="text" value="{{.PersonName}}" placeholder="Анна" />
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px;">
+          <label class="check-item" style="margin:0;">
+            <input type="checkbox" name="time_unknown" value="1" {{if .TimeUnknown}}checked{{end}} />
+            Время рождения неизвестно
+          </label>
+          <button type="submit" class="btn-primary">Рассчитать прогноз</button>
+        </div>
+      </form>
+    </div>
+
+    {{if .Error}}
+      <div class="error-box">{{.Error}}</div>
+    {{end}}
+
+    {{if .Forecast}}
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="numerology">🔢 Нумерология и циклы</button>
+        <button type="button" class="tab-btn" data-tab="bazi">🐉 Ба-Цзы и стихии</button>
+        <button type="button" class="tab-btn" data-tab="loshu">⭐ Летящие звёзды (Ло Шу)</button>
+        <button type="button" class="tab-btn" data-tab="qimen">🧭 Ци Мэнь Дунь Цзя</button>
+      </div>
+
+      <!-- TAB 1: NUMEROLOGY -->
+      <section id="tab-numerology" class="tab-pane active">
+        <div class="panel">
+          <p style="margin:0 0 10px;"><strong>Сводка ({{.Forecast.BirthDateStr}} → {{.Forecast.TargetDateStr}}, возраст {{.Forecast.Age}}):</strong> {{.Forecast.Numerology.Summary}}</p>
+          <span class="badge">Число Жизненного Пути: {{.Forecast.Numerology.LifePath}} — {{.Forecast.Numerology.LifePathTitle}}</span>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <div class="badge">Персональный год</div>
+            <div class="big-num" style="margin:8px 0;">{{.Forecast.Numerology.PersonalYear.Number}}</div>
+            <h3 style="margin:0 0 6px;font-size:1.05rem;">{{.Forecast.Numerology.PersonalYear.Title}}</h3>
+            <p style="margin:0 0 6px;font-size:0.9rem;">{{.Forecast.Numerology.PersonalYear.Theme}}</p>
+            <p style="margin:0;font-size:0.84rem;color:var(--muted);"><em>Совет:</em> {{.Forecast.Numerology.PersonalYear.Advice}}</p>
+          </div>
+          <div class="card">
+            <div class="badge">Персональный месяц</div>
+            <div class="big-num" style="margin:8px 0;">{{.Forecast.Numerology.PersonalMonth.Number}}</div>
+            <h3 style="margin:0 0 6px;font-size:1.05rem;">{{.Forecast.Numerology.PersonalMonth.Title}}</h3>
+            <p style="margin:0 0 6px;font-size:0.9rem;">{{.Forecast.Numerology.PersonalMonth.Theme}}</p>
+            <p style="margin:0;font-size:0.84rem;color:var(--muted);"><em>Ключи:</em> {{.Forecast.Numerology.PersonalMonth.Keywords}}</p>
+          </div>
+          <div class="card">
+            <div class="badge">Персональный день</div>
+            <div class="big-num" style="margin:8px 0;">{{.Forecast.Numerology.PersonalDay.Number}}</div>
+            <h3 style="margin:0 0 6px;font-size:1.05rem;">{{.Forecast.Numerology.PersonalDay.Title}}</h3>
+            <p style="margin:0 0 6px;font-size:0.9rem;">{{.Forecast.Numerology.PersonalDay.Theme}}</p>
+            <p style="margin:0;font-size:0.84rem;color:var(--muted);"><em>Совет:</em> {{.Forecast.Numerology.PersonalDay.Advice}}</p>
+          </div>
+          <div class="card">
+            <div class="badge">Аркан года (22 Аркана)</div>
+            <div class="big-num" style="margin:8px 0;">{{.Forecast.Numerology.YearArcana.Number}}</div>
+            <h3 style="margin:0 0 6px;font-size:1.05rem;">{{.Forecast.Numerology.YearArcana.Title}}</h3>
+            <p style="margin:0 0 6px;font-size:0.9rem;">{{.Forecast.Numerology.YearArcana.Theme}}</p>
+            <p style="margin:0;font-size:0.84rem;color:var(--muted);">{{.Forecast.Numerology.YearArcana.Advice}}</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 12px;">Пинаклы (Вершины) и Вызовы жизни</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Период</th>
+                  <th>Возраст</th>
+                  <th>Пинакл</th>
+                  <th>Значение вершины</th>
+                  <th>Вызов (Урок)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .Forecast.Numerology.Pinnacles}}
+                <tr {{if .Active}}class="active-row"{{end}}>
+                  <td><strong>{{.Index}}-й цикл</strong> {{if .Active}}<span class="badge badge-good">Активен</span>{{end}}</td>
+                  <td>{{.AgeRange}}</td>
+                  <td><strong>{{.PinnacleNumber}}</strong> — {{.PinnacleTitle}}</td>
+                  <td>{{.PinnacleMeaning}}</td>
+                  <td>{{.ChallengeTitle}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {{if .Forecast.Numerology.Pythagoras}}
+        <div class="panel">
+          <h3 style="margin:0 0 10px;">Психоматрица Пифагора и Матрица Судьбы</h3>
+          {{if .Forecast.Numerology.Pythagoras.NameSummary}}
+            <p style="margin:0 0 10px;"><span class="badge">{{.Forecast.Numerology.Pythagoras.NameSummary}}</span></p>
+          {{end}}
+          {{if .Forecast.Numerology.DestinyMatrix}}
+            <p style="margin:0 0 12px;color:var(--muted);font-size:0.9rem;">
+              Матрица Судьбы (базовые точки): День A={{.Forecast.Numerology.DestinyMatrix.A}}, Месяц B={{.Forecast.Numerology.DestinyMatrix.B}}, Год C={{.Forecast.Numerology.DestinyMatrix.C}}, Низ D={{.Forecast.Numerology.DestinyMatrix.D}}, Центр (зона комфорта)={{.Forecast.Numerology.DestinyMatrix.Center}}.
+            </p>
+          {{end}}
+          <div class="grid">
+            {{range .Forecast.Numerology.Pythagoras.Cells}}
+              <div class="card" style="margin-bottom:0;padding:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>{{.Digit}}. {{.Title}}</strong>
+                  <span class="badge">{{.Value}}</span>
+                </div>
+                <p style="margin:6px 0 0;font-size:0.83rem;color:var(--muted);">{{.Meaning}}</p>
+              </div>
+            {{end}}
+          </div>
+        </div>
+        {{end}}
+      </section>
+
+      <!-- TAB 2: BAZI -->
+      <section id="tab-bazi" class="tab-pane">
+        <div class="panel">
+          <p style="margin:0 0 8px;">{{.Forecast.Eastern.Summary}}</p>
+          {{if .Forecast.Eastern.NatalBaZi}}
+            <p style="margin:0;color:var(--muted);font-size:0.9rem;">{{.Forecast.Eastern.NatalBaZi.Summary}}</p>
+          {{end}}
+        </div>
+
+        <div class="grid">
+          {{if .Forecast.Eastern.NatalBaZi}}
+          <div class="card">
+            <h3 style="margin:0 0 10px;">Натальные столпы Ба-Цзы</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Столп</th><th>Небесный ствол</th><th>Земная ветвь</th></tr></thead>
+                <tbody>
+                  {{range .Forecast.Eastern.NatalBaZi.Pillars}}
+                  <tr>
+                    <td><strong>{{.Label}}</strong></td>
+                    <td>{{.Stem}} ({{.StemElement}}, {{.StemPolarity}})</td>
+                    <td>{{.Branch}} — {{.BranchAnimal}} ({{.BranchElement}})</td>
+                  </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {{end}}
+
+          {{if .Forecast.Eastern.TargetBaZi}}
+          <div class="card">
+            <h3 style="margin:0 0 10px;">Столпы даты прогноза ({{.Forecast.TargetDateStr}})</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Столп</th><th>Небесный ствол</th><th>Земная ветвь</th></tr></thead>
+                <tbody>
+                  {{range .Forecast.Eastern.TargetBaZi.Pillars}}
+                  <tr>
+                    <td><strong>{{.Label}}</strong></td>
+                    <td>{{.Stem}} ({{.StemElement}}, {{.StemPolarity}})</td>
+                    <td>{{.Branch}} — {{.BranchAnimal}} ({{.BranchElement}})</td>
+                  </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {{end}}
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 12px;">Взаимодействие столпов и стихий</h3>
+          <div class="grid">
+            {{range .Forecast.Eastern.Interactions}}
+            <div class="card" style="margin-bottom:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong>Столп: {{.Scope}}</strong>
+                {{if eq .Tone "harmonious"}}<span class="badge badge-good">{{.Relation}}</span>
+                {{else if eq .Tone "challenging"}}<span class="badge badge-danger">{{.Relation}}</span>
+                {{else}}<span class="badge">{{.Relation}}</span>{{end}}
+              </div>
+              <p style="margin:0 0 6px;font-size:0.84rem;color:var(--muted);">Натал: {{.NatalPillar}}<br/>Дата: {{.TargetPillar}}</p>
+              <p style="margin:0;font-size:0.9rem;">{{.Description}}</p>
+            </div>
+            {{end}}
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FLYING STARS -->
+      <section id="tab-loshu" class="tab-pane">
+        <div class="panel">
+          <h3 style="margin:0 0 8px;">Летящие звёзды Сюань Кун (Сетка Ло Шу)</h3>
+          <p style="margin:0 0 10px;">{{.Forecast.Eastern.FlyingStars.Summary}}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="badge">Солнечный год: {{.Forecast.Eastern.FlyingStars.SolarYear}}</span>
+            <span class="badge">Годовая центра: {{.Forecast.Eastern.FlyingStars.AnnualCenterStar}}</span>
+            <span class="badge">Месячная центра: {{.Forecast.Eastern.FlyingStars.MonthlyCenterStar}}</span>
+            <span class="badge badge-good">Лучший сектор: {{.Forecast.Eastern.FlyingStars.BestDirection}}</span>
+            <span class="badge badge-danger">Осторожность: {{.Forecast.Eastern.FlyingStars.CautionDirection}}</span>
+          </div>
+          <div class="loshu-grid">
+            {{range .Forecast.Eastern.FlyingStars.Palaces}}
+            <div class="loshu-cell {{if eq .Quality "Благоприятная"}}good{{else if eq .Quality "Осторожность"}}caution{{end}}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong>{{.Direction}} — {{.PalaceName}}</strong>
+                <span class="badge">{{.Quality}}</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <span class="badge">Год: ★{{.AnnualStar}}</span>
+                <span class="badge">Месяц: ★{{.MonthlyStar}}</span>
+                <span class="badge">База: {{.BaseStar}}</span>
+              </div>
+              <div style="font-weight:600;font-size:0.88rem;margin-bottom:4px;">{{.StarTitle}}</div>
+              <p style="margin:0;font-size:0.83rem;color:var(--muted);">{{.Advice}}</p>
+            </div>
+            {{end}}
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: QI MEN -->
+      <section id="tab-qimen" class="tab-pane">
+        <div class="panel">
+          <h3 style="margin:0 0 8px;">Ци Мэнь Дунь Цзя — Навигатор дня и часов</h3>
+          <p style="margin:0 0 12px;">{{.Forecast.Eastern.QiMen.Summary}}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="badge">{{.Forecast.Eastern.QiMen.DunType}}</span>
+            <span class="badge">Расклад Дунь № {{.Forecast.Eastern.QiMen.JuNumber}}</span>
+            <span class="badge badge-good">Направление дня: {{.Forecast.Eastern.QiMen.DailyBestDirection}} ({{.Forecast.Eastern.QiMen.DailyBestGate}})</span>
+            <span class="badge badge-danger">Избегать: {{.Forecast.Eastern.QiMen.DailyAvoidDirection}} ({{.Forecast.Eastern.QiMen.DailyAvoidGate}})</span>
+          </div>
+          <p style="margin:10px 0 0;font-size:0.9rem;color:var(--muted);">{{.Forecast.Eastern.QiMen.DailyBestMeaning}}</p>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 12px;">Двухчасовые окна (Ши-Чэнь)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Время</th>
+                  <th>Стража (Ветвь)</th>
+                  <th>Врата</th>
+                  <th>Направление</th>
+                  <th>Оценка</th>
+                  <th>Рекомендация</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .Forecast.Eastern.QiMen.HourlyWindows}}
+                <tr>
+                  <td><strong>{{.TimeRange}}</strong></td>
+                  <td>{{.Branch}}</td>
+                  <td>{{.Gate}}</td>
+                  <td><strong>{{.Direction}}</strong></td>
+                  <td>
+                    {{if eq .Quality "Благоприятно"}}<span class="badge badge-good">{{.Quality}}</span>
+                    {{else if eq .Quality "Осторожно"}}<span class="badge badge-danger">{{.Quality}}</span>
+                    {{else}}<span class="badge">{{.Quality}}</span>{{end}}
+                  </td>
+                  <td>{{.Description}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    {{end}}
+  </div>
+
+  <script>
+    (function () {
+      var b = document.getElementById('theme-toggle');
+      var t = ['dark', 'light', 'classic'];
+      var l = { dark: '🌙 Тёмная', light: '☀️ Светлая', classic: '📜 Классика' };
+      function sync() {
+        var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        b.textContent = l[cur] || l.dark;
+      }
+      sync();
+      b.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        var next = t[(t.indexOf(cur) + 1) % t.length];
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('astro_theme', next); } catch (e) {}
+        sync();
+      });
+
+      var btns = document.querySelectorAll('.tab-btn[data-tab]');
+      var panes = document.querySelectorAll('.tab-pane');
+      btns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-tab');
+          btns.forEach(function (x) { x.classList.remove('active'); });
+          panes.forEach(function (p) { p.classList.remove('active'); });
+          btn.classList.add('active');
+          var el = document.getElementById('tab-' + target);
+          if (el) el.classList.add('active');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
